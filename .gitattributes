@@ -1,1 +1,5 @@
 apps/docs/pnpm-lock.yaml linguist-generated=true
+*.mp4 binary
+*.gif binary
+*.png binary
+
