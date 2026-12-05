@@ -1,268 +1,261 @@
 # computer-use
 
-Nền tảng tự động hóa giao diện máy tính (Desktop Computer Use) viết bằng **Rust (edition 2024)** hướng tới **độ trễ thấp** và **điều khiển song song đa tác nhân (multi-agent)**, thay thế cách tiếp cận chụp màn hình / đọc ảnh (vision-first) bằng **trích xuất dữ liệu cây giao diện có cấu trúc (structured UI extraction)**.
+[![Windows CI](https://img.shields.io/github/actions/workflow/status/Dinameo/computer-use/ci-windows.yml?branch=main&style=flat-square&label=windows%20ci)](https://github.com/Dinameo/computer-use/actions/workflows/ci-windows.yml) [![License](https://img.shields.io/github/license/Dinameo/computer-use?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/rust-1.89%2B%20%C2%B7%20edition%202024-DEA584?style=flat-square)](Cargo.toml) [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20UIA%20COM-0078D6?style=flat-square)](#cài-đặt-và-chạy-thử) [![Verification](https://img.shields.io/badge/verification-2%2C410%20tests%20%C2%B7%2016%2F16%20assertions-2EA44F?style=flat-square)](#kiểm-thử-và-tái-lập)
 
-> **Upstream Attribution:** Dự án kế thừa nền tảng mã nguồn mở từ **[vercel-labs/agent-desktop](https://github.com/vercel-labs/agent-desktop)** (`v1.4.0`, commit `43d839c`) theo giấy phép **Apache-2.0** (bảo toàn đầy đủ trong [`LICENSE`](LICENSE) và [`NOTICE`](NOTICE)), mở rộng chuyên sâu cho pipeline trích xuất UI tốc độ cao, diff gia tăng theo vùng và cơ chế điều khiển đa con trỏ song song.
+Nền tảng điều khiển máy tính cục bộ trên Windows, độ trễ cỡ mili-giây, gồm thư viện Rust, MCP Server và CLI. Agent đọc giao diện qua cây trợ năng **UI Automation (UIA)**, thao tác trực tiếp bằng **Layer-1 Native Pattern**, và nhiều agent chạy song song trên các cửa sổ khác nhau mà không chiếm chuột vật lý.
 
----
+Dự án kế thừa và mở rộng [`vercel-labs/agent-desktop`](https://github.com/vercel-labs/agent-desktop) (`v1.4.0`, commit `43d839c`, Apache-2.0); bản quyền và thông báo gốc giữ nguyên trong [`LICENSE`](LICENSE) và [`NOTICE`](NOTICE).
 
-## Bài toán cốt lõi
+## Demo kiểm thử 4 agent song song
 
-Các hệ thống Computer Use dựa trên thị giác (chụp ảnh toàn màn hình + suy luận VLM cho từng thao tác) thường gặp độ trễ lớn, tiêu tốn nhiều token và dễ sai lệch tọa độ khi giao diện thay đổi.
+![Kiểm thử tự động 4 Agent chạy song song hoàn toàn headless qua UIA Layer-1 và PrintWindow](docs/assets/parallel-multi-agent-test-demo.gif)
 
-`computer-use` giải quyết bài toán này theo hướng **Accessibility-first**:
-- Trích xuất trực tiếp dữ liệu UI có cấu trúc từ hệ điều hành (vai trò, tên, trạng thái, vùng hiển thị, liên kết tương tác) thay vì phụ thuộc vào ảnh chụp màn hình.
-- Giảm mạnh độ trễ đọc trạng thái (`extract_ms`) và kích thước payload gửi tới LLM/agent bằng `CacheRequest`, cắt tỉa sớm (early pruning), phân tách 2 tầng `regions`/`controls` và cập nhật sai khác gia tăng (`IncrementalDiffEngine`).
-- Cho phép nhiều agent tương tác song song trên các cửa sổ độc lập mà không tranh chấp con trỏ hệ thống ở tầng nền.
+Video gốc: [`docs/videos/computer-use-parallel-test.mp4`](docs/videos/computer-use-parallel-test.mp4) (`1280x720 @ 24fps`, H.264/avc1 `+faststart`, `20.0s`, `701 KB`). Ảnh đối chứng `PrintWindow`: [`docs/assets/phase3-parallel-verification.png`](docs/assets/phase3-parallel-verification.png). Script tái tạo: [`scripts/record_parallel_test_video.py`](scripts/record_parallel_test_video.py).
 
----
+Video ghi một lần chạy thật: 4 agent (`MultiCursorHub` headless) điều khiển 4 cửa sổ Win32 trên 4 luồng STA riêng (`DistinctHWNDs = 4`, `DistinctTIDs = 4`, mở bằng `SW_SHOWNOACTIVATE`, chụp bằng `PrintWindow`). Kết quả: `16/16` assertion PASS, `allow_physical_fallback = false`, `mouse_moved = false` (`0.0 px`), `focus_stolen = false`, `leaked_pids = 0`.
 
-## Kiến trúc Giai đoạn 1 (Đã phê duyệt)
-
-### Phạm vi nền tảng & Lộ trình mở rộng
-- **Ưu tiên giai đoạn đầu:** Windows 10 / Windows 11 (`x86_64-pc-windows-msvc`, Rust `>= 1.89`, edition 2024).
-- **Lộ trình mở rộng đa nền tảng:** Windows 10/11 → Linux (AT-SPI2) → macOS (AXUIElement).
-
-### Bước 1 — Pipeline trích xuất UI có cấu trúc (UI Extraction Engine)
-- **Windows UI Automation (UIA) + `CacheRequest`:** Đọc hàng loạt thuộc tính điều khiển theo lô để hạn chế chi phí COM round-trip (`crates/windows/src/tree/walk/`).
-- **Phân tách 2 tầng (`regions` vs `controls`):**
-  - Module: `crates/core/src/snapshot/structured.rs` (`StructuredSnapshot`, `UiRegion`, `UiControl`, `NodeLayer`, `extract_structured_snapshot`).
-  - `regions`: Các vùng làm việc / nhóm ngữ nghĩa cấp cao (`Window`, `Pane`, `ToolBar`, `MenuBar`, `Tab`, `Document`, `Dialog`, `DataGrid`...) có `region_id` xác định và `content_hash` nhanh bằng `rustc_hash::FxHasher`.
-  - `controls`: Các phần tử tương tác trực tiếp (`Button`, `Edit`/`TextField`, `ComboBox`, `CheckBox`, `RadioButton`, `MenuItem`, `TabItem`, `ListItem`, `TreeItem`, `Slider`, `Hyperlink`...) gắn `ref_id` và liên kết về `region_id` chứa nó.
-- **Incremental Diff Engine:**
-  - Module: `crates/core/src/snapshot/incremental_diff.rs` (`IncrementalDiffEngine`, `SnapshotUpdate`, `RegionDelta`, `DiffStats`, `FullSnapshotReason`, `payload_reduction_ratio`).
-  - So sánh `region_id` và `content_hash` giữa 2 snapshot liên tiếp trên cùng một cửa sổ để trả về delta gọn nhẹ (`added`, `removed`, `changed` ở cả mức region và control).
-  - Tự động chuyển về `full` snapshot khi là lần đầu, khi đổi cửa sổ (`window_id` khác), hoặc khi tỷ lệ vùng thay đổi vượt ngưỡng `40%` (`DEFAULT_FULL_FALLBACK_THRESHOLD = 0.40`).
-- **Cờ chẩn đoán `thin_tree`:**
-  - Module: `crates/core/src/snapshot/thin_tree.rs` (`ThinTreeDiagnostic`, `diagnose_thin_tree`, `diagnose_thin_tree_from_walk`) và cầu nối Windows `crates/windows/src/tree/chromium.rs` (`diagnose_thin_tree`).
-  - Kế thừa logic `is_shell_shaped` trên Chromium/Electron (kèm quy tắc không gắn cờ sai khi walk bị giới hạn độ sâu hoặc chưa hoàn tất) và mở rộng tổng quát cho các cửa sổ cây nông không có phần tử tương tác.
-
-### Bước 2 — Thực thi hành động song song & Multi-Cursor (Execution & Concurrency)
-- **Hybrid Dual-Layer Execution (`crates/core/src/control/`, `crates/windows/src/control/`):**
-  - **Lớp 1 (Semantic-first UIA Patterns):** Ưu tiên thực thi headless qua `InvokePattern`, `ValuePattern`, `TogglePattern`, `SelectionItemPattern`, `ExpandCollapsePattern`, `ScrollItemPattern` (`router.rs`, `hybrid_executor.rs`) mà không giành foreground/focus.
-  - **Lớp 2 (Controlled Physical Fallback):** Chỉ fallback sang input vật lý (`SendInput`) khi phần tử không hỗ trợ pattern và được `ExecutionPolicy` cho phép (chặn ngầm nếu không bật `allow_physical_fallback`), có hiệu chuẩn tọa độ Per-Monitor DPI v2 (`dpi_calibrated_center`).
-  - **Stale-Ref Validation & Post-Action Verification (`stale_ref.rs`, `verify.rs`, `uia_verifier.rs`):** Kiểm tra fingerprint đa chiều (`RuntimeId`, `hwnd`, `role`, `name`, `bounds`), tự động phát hiện stale ref trước khi tác động và xác minh trạng thái sau hành động (`DeliveredVerified` / `Uncertain` / `NoEffect`).
-- **Multi-Agent Coordination & Multi-Cursor Overlay (`crates/core/src/multi_agent/`, `crates/windows/src/multi_cursor/`):**
-  - **`AgentRegistry` (`registry.rs`):** Quản lý đồng thời N agent, tự cấp bảng màu tương phản cao không trùng (`#2563EB`, `#EA580C`, `#7C3AED`, `#059669`, `#DC2626`, `#0891B2`...), heartbeat/TTL auto-cleanup loại bỏ "con trỏ ma", và không gian `ref` tách biệt theo `agent_id`.
-  - **`LockManager` (`lease.rs`):** Per-Window Write Lease cho phép N agent đọc/ghi song song thật trên các `HWND` khác nhau, tuần tự hóa FIFO (TTL 2–5s) và trả `WindowBusy { holder_agent_id }` khi tranh cùng 1 `HWND`; kèm Short-lived Global Physical Input Mutex bảo vệ Lớp 2 `SendInput`.
-  - **Named Pipe Hub & Single-Window Win32 Click-Through Overlay (`protocol.rs`, `hub.rs`, `overlay.rs`):** Giao thức JSON framing qua `\\.\pipe\computer-use-hub` (hoặc `\\.\pipe\computer-use-hub-<session>`) hỗ trợ đa kết nối đồng thời; 1 cửa sổ overlay duy nhất (`WS_POPUP` + `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`, Per-Monitor DPI v2, Virtual Screen bounds đa màn hình) vẽ đồng thời N con trỏ màu, pill badge tên agent có edge-clamping, click ripple, typing indicator, waiting-lease ring và fade-out khi idle.
-
----
-
-## Phase 2A — Đấu nối MCP Server & CLI
-
-Toàn bộ pipeline lõi Giai đoạn 1 trên Windows đã được đấu nối trực tiếp in-process vào binary **`agent-desktop`** cho cả hai giao diện **CLI (`agent-desktop cu ...`)** và **MCP Server over stdio (`agent-desktop mcp`)**.
-
-Xem hướng dẫn cấu hình chi tiết cho Orca, Claude Desktop, Cursor, Antigravity và ví dụ luồng 2 agent song song tại **[`docs/MCP_CLI_GUIDE.md`](docs/MCP_CLI_GUIDE.md)**.
-
-### 1. Giao diện CLI (`agent-desktop cu`)
-
-| Lệnh CLI | Chức năng | Tham số chính |
+| Hồi | Nội dung | Số đo của lần chạy |
 | :--- | :--- | :--- |
-| `agent-desktop cu windows` | Liệt kê cửa sổ top-level trên Windows (`hwnd`, `title`, `pid`, `bounds`) | `--title`, `--timeout-ms` |
-| `agent-desktop cu snapshot` | Chụp cây UI 2 tầng (`regions` / `controls`) + `thin_tree`, lưu ref map để tái sử dụng; hỗ trợ incremental diff và CDP opt-in cho cây Chromium mỏng | `--window`, `--diff`, `--max-depth`, `--max-nodes`, `--timeout-ms`, `--allow-cdp-fallback`, `--cdp-port`, `--cdp-url` |
-| `agent-desktop cu act` | Thực thi hành động qua `HybridExecutor` (Layer 1 semantic / Layer 2 guarded physical) + `StaleRef` + Post-Action Verification + đồng bộ con trỏ tới Hub | `--window`, `--ref`, `--action` (`invoke`/`set-value`/`toggle`/`select`/`expand`/`collapse`/`scroll`), `--value`, `--allow-physical-fallback`, `--agent`, `--hub-pipe` |
-| `agent-desktop cu hub` | Khởi chạy `MultiCursorHub` (Named Pipe IPC) kèm Win32 click-through multi-cursor overlay | `--pipe`, `--no-overlay`, `--ttl-ms`, `--duration-ms` |
+| 1. Quan sát | `cu_list_windows` và `agent-desktop cu windows` tìm 4 cửa sổ; 4 lệnh `cu_structured_snapshot` song song | MCP `1.29 ms`, CLI `22.80 ms`; 4 snapshot song song wall `1,177.21 ms` |
+| 2. Thao tác | `SetValue`, `Toggle`, `Invoke` song song trên 4 cửa sổ, rồi incremental diff | wall `19.24 ms` / `28.93 ms` / `53.46 ms`, `4/4 delivered_verified`; diff MCP `-94.43%`; CLI khi không đổi `203 B` (`-99.22%`) |
+| 3. Cô lập lỗi | `SCALE-NO-HOL`: giữ khóa cửa sổ `W1`, gửi thao tác tới `W2..W4`; sau đó dịch `W1` để thử tham chiếu cũ | `W2 = 5.97 ms`, `W3 = 3.77 ms`, `W4 = 6.24 ms` (`< 50 ms`); `W1` trả `TIMEOUT` sau `229.55 ms` (`not_delivered/safe`); dịch `82.37 px` bị chặn bằng `STALE_REF` (`bounds_shifted`), không ghi đè dữ liệu |
+| 4. Dọn dẹp | Dừng hub, đóng cửa sổ, kiểm tra con trỏ và tiến trình | hub dừng, `0` cửa sổ còn sống, `leaked_pids = 0`, `mouse_moved = false` |
 
-CDP chỉ được thử cho cửa sổ Chromium có `thin_tree`; bật bằng `--allow-cdp-fallback` (mặc định `localhost:9222`) hoặc chỉ định `--cdp-port` / `--cdp-url` trên loopback. Nếu CDP tắt hoặc lỗi, snapshot UIA ban đầu vẫn được trả về cùng gợi ý/lỗi chẩn đoán.
+## Mục lục
 
-Phản hồi `cu act` thành công có `validate_ms`, `act_ms`, `verify_ms`, `total_ms` để đo thời gian xử lý nội bộ và `payload_bytes` là kích thước JSON của object `data` (đã tính trường này, không tính envelope `ok`/`data` bên ngoài).
+- [Demo kiểm thử 4 agent song song](#demo-kiểm-thử-4-agent-song-song)
+- [Accessibility-first và vision-first](#accessibility-first-và-vision-first)
+- [Kiến trúc hệ thống](#kiến-trúc-hệ-thống)
+- [Mô hình đồng thời 2 tầng khóa](#mô-hình-đồng-thời-2-tầng-khóa)
+- [Cài đặt và chạy thử](#cài-đặt-và-chạy-thử)
+- [Tích hợp MCP Server](#tích-hợp-mcp-server)
+- [Quy trình CLI](#quy-trình-cli)
+- [Kết quả benchmark](#kết-quả-benchmark)
+- [Kiểm thử và tái lập](#kiểm-thử-và-tái-lập)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Giấy phép](#giấy-phép)
 
-### 2. Giao diện MCP Server (`agent-desktop mcp`)
+## Accessibility-first và vision-first
 
-Khi chạy `agent-desktop mcp` (JSON-RPC 2.0 over stdio), server cung cấp toàn bộ lệnh `desktop_*` kèm 4 MCP tool hiệu năng cao chạy in-process trên Windows UIA:
+Agent kiểu vision-first chụp màn hình, gửi ảnh cho mô hình thị giác rồi bấm theo tọa độ. `computer-use` đọc cây UIA có cấu trúc và gọi pattern của chính control đó. Số liệu bên dưới lấy từ [`docs/phase1-benchmark-results.json`](docs/phase1-benchmark-results.json) và [`docs/phase3-parallel-benchmark-results.json`](docs/phase3-parallel-benchmark-results.json).
 
-| MCP Tool | Chức năng | Tham số chính |
+| Tiêu chí | Vision-first (ảnh chụp + tọa độ) | Accessibility-first (`computer-use`) |
 | :--- | :--- | :--- |
-| `cu_list_windows` | Liệt kê cửa sổ top-level trên Windows (`window_id`, `hwnd`, `title`, `app`, `pid`, `bounds`) | `app?`, `title_contains?`, `timeout_ms?` |
-| `cu_structured_snapshot` | UIA `CacheRequest` walk → `StructuredSnapshot` (`regions` + `controls`) + `thin_tree` + `IncrementalDiffEngine` in-memory theo `(agent_id, window_id)` | `window`, `incremental?` (`true`), `agent_id?`, `max_depth?`, `max_nodes?`, `reset_baseline?` |
-| `cu_hybrid_act` | Thực thi thao tác qua `HybridExecutor` + `StaleRef` validation + Post-Action Verification + tự cập nhật trạng thái con trỏ trên `MultiCursorHub` | `window`, `action`, `ref_id?` hoặc `control_name?`+`role?`, `value?`, `allow_physical_fallback?` (`false`), `agent_id?`, `hub_pipe?` |
-| `cu_multicursor_hub` | Quản lý vòng đời `MultiCursorHub` + Win32 click-through overlay ngay trong tiến trình MCP | `action` (`start`/`stop`/`status`/`register_agent`), `enable_overlay?`, `pipe_name?`, `session?`, `agent_id?`, `agent_name?`, `cursor_color?` |
+| Độ trễ quan sát | Chụp và mã hóa PNG `1920x1080` cục bộ: p50 `260.91 ms`, chưa tính suy luận mô hình | UIA `CacheRequest`: p50 `16.82 ms` (`15.51x`); `cu_list_windows` p50 `8.32 ms` |
+| Payload ngữ cảnh | PNG `334,932 B`, base64 `446,576 B` | Notepad 1 tab: MCP full `23,457 B`, delta `1,703 B`; CLI `--diff` `203 B` |
+| Độ chính xác và chống trôi cửa sổ | Tọa độ suy ra từ ảnh; cửa sổ dịch chuyển thì cú bấm rơi vào chỗ khác | Mỗi `ref` mang fingerprint (`hwnd`, `runtime_id`, `control_type`, `automation_id`, `name`, `bounds`); lệch quá ngưỡng thì trả `STALE_REF`, không bấm |
+| Chuột và tiêu điểm của người dùng | Bấm bằng input vật lý, cần chuột và cửa sổ ở foreground | Layer-1 pattern chạy nền; Layer-2 `SendInput` chỉ chạy khi bật `allow_physical_fallback` (mặc định `false`) |
+| Nhiều agent song song | Một con trỏ vật lý, các agent phải xếp hàng | Khóa theo từng `HWND`; S2 `N = 4` đạt `273.6 ops/s` (`2.34x` so với `N = 1`) |
+| Mã lỗi và `disposition` | Agent phải chụp lại màn hình để đoán thao tác đã xảy ra hay chưa | Mã `SCREAMING_SNAKE_CASE` (`TIMEOUT`, `STALE_REF`, `WINDOW_NOT_FOUND`) kèm `disposition` (`delivery`, `retry`) cho biết có an toàn để thử lại |
+
+## Kiến trúc hệ thống
+
+![Kiến trúc hệ thống computer-use](docs/assets/01-system-architecture.png)
+
+Một binary `agent-desktop` phục vụ cả CLI (`agent-desktop cu ...`) và MCP Server qua stdio (`agent-desktop mcp`), cùng gọi vào lõi Rust trong cùng tiến trình:
+
+- **Quan sát.** `BulkUiaTreeSource` gom thuộc tính cây UIA qua `FindAllBuildCache`; `StructuredSnapshot` tách `regions` (vùng ngữ nghĩa, có `content_hash`) và `controls` (phần tử tương tác, có `ref_id`); `thin_tree` báo cây Chromium/Electron quá mỏng và cho phép bật CDP trên loopback.
+- **Thực thi 2 lớp.** `ActionRouter` chọn Layer 1 khi control có một trong 6 pattern của `SemanticPattern`: `Invoke`, `Value`, `Toggle`, `SelectionItem`, `ExpandCollapse`, `Scroll`. Không có pattern phù hợp thì chỉ đi Layer 2 (`SendInput`, hiệu chỉnh DPI) khi lời gọi bật `allow_physical_fallback`.
+- **Kiểm tra tham chiếu trước khi chạm.** `StaleRef` so fingerprint của `ref` với phần tử đang sống; `cu_hybrid_act` trả `STALE_REF` (`disposition = not_delivered/safe`) trong 3 trường hợp: `ref` không có trong phiên (tham chiếu giả), phần tử đã đóng hoặc biến mất, và phần tử dịch chuyển (`bounds_shifted`, tâm lệch hoặc kích thước đổi quá `12 px` theo `DEFAULT_MAX_CENTER_SHIFT_PX`).
+- **Hậu kiểm.** Sau thao tác, `uia_verifier` đọc lại trạng thái UIA và trả `verdict`: `delivered_verified`, `delivered_unverified`, `not_delivered` hoặc `post_action_mismatch`.
+- **Kết nối UIA lạnh.** Lần khởi tạo UIA đầu tiên của tiến trình (`FIRST_TOUCH`) chạy với connection/transaction timeout `80/120 ms`; `with_fast_hwnd_connection` giới hạn `ConnectionTimeout` ở `80 ms` cho cửa sổ đã xác nhận còn bơm message, nên nhiều tiến trình CLI khởi động cùng lúc không bị kẹt ở ngưỡng `2,000 ms` mặc định của UIA.
+- **Đa con trỏ.** `MultiCursorHub` (Named Pipe) vẽ con trỏ màu của từng agent trên một overlay click-through. Khi không bật hub, `MultiCursorClient::try_connect_fast` trả về ngay (`< 0.2 ms`, không ngủ chờ).
+
+Incremental diff so sánh `region_id` và `content_hash` giữa 2 snapshot liên tiếp của cùng cửa sổ. Engine trả bản full thay cho delta ở lần chụp đầu, khi đổi cửa sổ, hoặc khi tỷ lệ vùng thay đổi vượt ngưỡng `DEFAULT_FULL_FALLBACK_THRESHOLD = 0.40`:
+
+$$
+R _ {\mathrm{churn}} = \frac{N _ {\mathrm{added}} + N _ {\mathrm{removed}} + N _ {\mathrm{changed}}}{\max(N _ {\mathrm{prev}}, N _ {\mathrm{curr}})}, \qquad \mathrm{full\ fallback} \iff R _ {\mathrm{churn}} \gt 0.40
+$$
+
+## Mô hình đồng thời 2 tầng khóa
+
+![Mô hình đồng thời 2 tầng khóa và chống nghẽn đầu hàng](docs/assets/02-concurrency-and-locking-flow.png)
+
+| Tầng | Kiểu | Tên mutex | Phạm vi giữ khóa |
+| :--- | :--- | :--- | :--- |
+| 1 | `WindowActionMutex` | `Local\computer-use-hwnd-<hwnd>` | Toàn bộ thao tác trên một cửa sổ; các `HWND` khác nhau không chặn nhau, kể cả giữa tiến trình CLI và MCP |
+| 2 | `PhysicalInputMutex` | `Local\computer-use-physical-input` | Chỉ quanh lời gọi `SendInput` của Layer 2, nhả trước khi hậu kiểm |
+
+Trong một tiến trình MCP, `LockManager` cấp lease theo cửa sổ cho từng agent. Tranh chấp ở cả hai tầng đều trả `TIMEOUT` với `disposition = {"delivery": "not_delivered", "retry": "safe"}`, nên agent biết thao tác chưa xảy ra và có thể thử lại. Probe `SCALE-NO-HOL` giữ khóa `W1` rồi gửi thao tác tới `W2..W4`: cả 3 đợt MCP, CLI và hỗn hợp đều hoàn thành dưới `400 ms` (`3/3` mỗi đợt), tức một cửa sổ bận không chặn hàng đợi của các cửa sổ khác.
+
+Hệ số tăng tốc song song trong benchmark là thông lượng với $N$ agent trên $N$ cửa sổ (mỗi cửa sổ một luồng STA) chia cho thông lượng với 1 agent:
+
+$$
+S(N) = \frac{T(N)}{T(1)}
+$$
+
+## Cài đặt và chạy thử
+
+Yêu cầu: Windows 10/11 x64, Rust `1.89` trở lên (`x86_64-pc-windows-msvc`), Visual Studio Build Tools có MSVC C++ và Windows SDK.
 
 ```powershell
-# Build release binary cho CLI & MCP Server
 cargo build --release -p agent-desktop
-
-# Kiểm tra nhanh qua CLI
-.\target\release\agent-desktop.exe cu windows
-
-# Khởi chạy MCP Server over stdio
-.\target\release\agent-desktop.exe mcp
+.\target\release\agent-desktop.exe cu windows --title Notepad   # liệt kê cửa sổ, kiểm tra binary
+.\target\release\agent-desktop.exe mcp                          # chạy MCP Server qua stdio
 ```
 
----
+### Tích hợp MCP Server
 
-## Quy chuẩn chia nhánh phát triển (Feature Branch Workflow)
+Khai báo binary trong cấu hình MCP của client (Claude Desktop, Cursor và các client tương tự):
 
-Mọi tính năng đều được tách thành nhánh riêng theo tên tính năng, không phát triển trực tiếp lên `main` và chỉ merge sau khi hoàn tất QA Gate và được Owner phê duyệt:
-- `main`: Nhánh gốc ổn định.
-- `feat/vendor-agent-desktop`: Kế thừa nền tảng `vercel-labs/agent-desktop v1.4.0` (Apache-2.0) kèm `LICENSE`, `NOTICE` và test fixtures.
-- `feat/step1-ui-regions-diff`: Triển khai lõi Bước 1 (`regions`/`controls`, `IncrementalDiffEngine`, `thin_tree`, unit tests, live Windows UIA smoke test & Windows CI).
-- `feat/step2-hybrid-control`: Triển khai Dual-Layer Hybrid Execution Router, Stale-Ref Validator, Post-Action UIA Verifier và `HybridExecutor` trên Windows.
-- `feat/step2-multicursor-overlay`: Triển khai `AgentRegistry`, `LockManager` (Per-Window Lease & Physical Input Mutex), Windows Named Pipe Hub và Single-Window Win32 Multi-Cursor Click-Through Overlay.
-- `feat/step5-demo-benchmark`: Triển khai Demo Multi-Cursor 3 agent song song trực quan, bộ Benchmark đối chiếu 6 nhóm chỉ số và Báo cáo tổng kết Giai đoạn 1.
-- `feat/phase2-mcp-wiring`: Đấu nối 4 MCP tools Giai đoạn 1 (`cu_list_windows`, `cu_structured_snapshot`, `cu_hybrid_act`, `cu_multicursor_hub`) và tài liệu `docs/MCP_CLI_GUIDE.md`.
-- `feat/phase2-cli-wiring`: Đấu nối 4 lệnh CLI `agent-desktop cu` (`windows`, `snapshot`, `act`, `hub`) vào binary `agent-desktop`.
-- `feat/phase2-mcp-cli-integration`: Hợp nhất sạch nhánh MCP + CLI, kiểm chứng toàn diện tích hợp và cập nhật tài liệu tổng hợp.
+```json
+{
+  "mcpServers": {
+    "computer-use": {
+      "command": "<path-to-computer-use>/target/release/agent-desktop.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
 
----
+Bên cạnh các lệnh `desktop_*` kế thừa, server có 4 tool đường nóng chạy trong tiến trình:
 
-## Cấu trúc thư mục chính
+| Tool | Chức năng | Tham số chính |
+| :--- | :--- | :--- |
+| `cu_list_windows` | Liệt kê cửa sổ top-level (`window_id`, `hwnd`, `title`, `app`, `pid`, `bounds`) | `app`, `title_contains`, `timeout_ms` |
+| `cu_structured_snapshot` | Snapshot 2 tầng `regions`/`controls`; lần đầu trả `full`, các lần sau trả `delta` theo cặp `(agent_id, window_id)` | `window`, `incremental` (mặc định `true`), `agent_id`, `max_depth`, `max_nodes`, `reset_baseline` |
+| `cu_hybrid_act` | Thao tác qua `HybridExecutor`: kiểm tra `StaleRef`, Layer 1/Layer 2, hậu kiểm, cập nhật con trỏ trên hub | `window`, `action`, `ref_id` hoặc `control_name` + `role`, `value`, `allow_physical_fallback` (mặc định `false`), `agent_id` |
+| `cu_multicursor_hub` | Bật, tắt, xem trạng thái hub và đăng ký agent (tên, màu con trỏ) | `action` (`start`/`stop`/`status`/`register_agent`), `enable_overlay`, `agent_id`, `agent_name`, `cursor_color` |
+
+Tool `cu_region_ocr` (OCR một vùng màn hình) chỉ dùng khi được gọi tường minh. Cấu hình cho từng client và luồng 2 agent mẫu: [`docs/MCP_CLI_GUIDE.md`](docs/MCP_CLI_GUIDE.md). Định dạng envelope JSON: [`docs/json-output.md`](docs/json-output.md).
+
+### Quy trình CLI
+
+Các lệnh dưới đây giả định `agent-desktop` nằm trong `PATH` (hoặc thay bằng `.\target\release\agent-desktop.exe`):
+
+```powershell
+agent-desktop cu windows --title Notepad                       # tìm cửa sổ (hwnd, title, pid, bounds)
+agent-desktop cu snapshot --window Notepad --max-depth 12      # snapshot full, in ref dạng @<snapshot_id>:eN
+agent-desktop cu act --window Notepad --ref '@<snapshot_id>:e3' --action set-value --value 'xin chao'
+agent-desktop cu snapshot --window Notepad --diff              # chỉ trả phần thay đổi so với lần trước
+
+# Tùy chọn: chạy hub ở terminal khác để hiển thị con trỏ của từng agent
+agent-desktop cu hub --pipe '\\.\pipe\cu-demo' --duration-ms 600000
+agent-desktop cu act --window Notepad --ref '@<snapshot_id>:e5' --action invoke --agent alpha --hub-pipe '\\.\pipe\cu-demo'
+```
+
+`--action` nhận `invoke`, `set-value`, `toggle`, `select`, `expand`, `collapse`, `scroll`. Phản hồi `cu act` có `validate_ms`, `act_ms`, `verify_ms`, `total_ms` và `payload_bytes`. Danh sách cờ đầy đủ: `agent-desktop cu <lệnh> --help`.
+
+## Kết quả benchmark
+
+Đo trên Windows 11 Home (Build 26300), Intel Core i5-1240P (12C/16T), `Microsoft.WindowsNotepad 11.2609.11.0` (WinUI3), 100% headless (`SW_SHOWNOACTIVATE`, `allow_physical_fallback = false`). Trước: `117e0fb`. Sau: `655f872` (S1-S4) và `86b7ae3` (S5, Notepad); cả hai đều có trong `main` tại `ef438dd`. Phân tích đầy đủ: [`docs/PHASE3_PARALLEL_BENCHMARK_REPORT.md`](docs/PHASE3_PARALLEL_BENCHMARK_REPORT.md) và [`docs/PHASE1_REPORT.md`](docs/PHASE1_REPORT.md).
+
+![Biểu đồ độ trễ p50 và dung lượng payload Before vs After Phase 3](docs/assets/03-latency-and-payload-benchmark.png)
+
+**Độ trễ đơn luồng, p50, trước và sau tối ưu Phase 3** (Notepad 1 tab: `68` nút / `26` control; Notepad 13 tab + Settings: `101` nút / `23` control):
+
+| Phép đo | Trước (ms) | Sau (ms) | Tăng tốc |
+| :--- | ---: | ---: | ---: |
+| MCP `cu_hybrid_act` (`set_value`), `N = 1` | 492.25 | 5.52 | **89.21x** |
+| MCP `cu_hybrid_act` (`set_value`), `N = 4` | 914.22 | 16.46 | **55.53x** |
+| MCP `cu_list_windows`, `N = 1` | 148.24 | 8.32 | **17.82x** |
+| MCP snapshot full, Notepad 13 tab + Settings | 873.83 | 51.07 | **17.11x** |
+| MCP snapshot full, Notepad 1 tab | 401.15 | 59.42 | **6.75x** |
+| MCP snapshot delta, Notepad 1 tab | 426.19 | 56.45 | **7.55x** |
+| CLI `cu act` (`set-value`, tiến trình lạnh), `N = 1` | 716.86 | 85.26 | **8.41x** |
+| CLI `cu act` (`set-value`, tiến trình lạnh), `N = 4` | 1,224.07 | 115.69 | **10.58x** |
+
+**Dung lượng payload.** Ảnh chụp tham chiếu lấy từ benchmark Phase 1 (toàn màn hình `1920x1080`: PNG `334,932 B`, base64 `446,576 B`), không phải ảnh của cùng cửa sổ Notepad. Trên Notepad 1 tab, MCP `cu_structured_snapshot` giảm từ `23,457 B` (full) xuống `1,703 B` (delta, `-92.74%`); CLI `cu snapshot --diff` giảm từ `11,102 B` xuống `203 B` (`-98.17%`).
+
+![Biểu đồ mở rộng đa luồng N=1..8 và chống nghẽn đầu hàng SCALE-NO-HOL](docs/assets/04-parallel-scaling-and-no-hol.png)
+
+**Mở rộng đa luồng S1-S5** (fixture STA, mỗi cửa sổ một luồng, `DistinctTIDs = N`, `20` vòng đo + `3` warmup):
+
+| Kịch bản | Kết quả sau tối ưu | Ghi chú |
+| :--- | :--- | :--- |
+| S1 quan sát song song | Light delta (~24 control), `N = 4`: p50 `187.89 -> 137.56 ms` (`1.37x`) | Heavy Win32 (~304 control) chậm hơn ở `N = 2/4` (`0.42x` đến `0.64x`), xem báo cáo mục 4.1 |
+| S2 Layer-1 act song song | `N = 2`: `242.4 ops/s` (`2.07x`); `N = 4`: `273.6 ops/s` (`2.34x`) | `N = 8` giảm còn `160.3 ops/s` (`1.37x`); verified `100%` |
+| S3 tranh chấp cùng cửa sổ | `N = 2/4/8`: chặn đúng `1/1`, `3/3`, `7/7` lần tranh chấp; `STALE_REF` bắt `6/6`, `12/12`, `24/24` | `0` panic, `0` hỏng dữ liệu, `0` bấm nhầm |
+| S4 tải hỗn hợp + hub IPC | RTT p50 `34.1 us` (`N = 4`) và `40.9 us` (`N = 8`); `177` và `151 msg/s` | `0` lỗi IPC, hồ sơ con trỏ còn nguyên |
+| S5 chu kỳ 5 thao tác | Warm MCP `N = 1`: `0.64 -> 5.83 cyc/s` (`10.83x` p50 chu kỳ); `N = 4`: `1.49 -> 10.65 cyc/s` (`7.25x`); Cold CLI `N = 4`: `1.00 -> 3.12 cyc/s` (`3.45x`) | Mỗi chu kỳ: snapshot full, `SetValue`, `Invoke`, `Toggle`, delta |
+| Notepad thật, `cu_hybrid_act` | `N = 4`: `4.31 -> 222.35 ops/s` | `DistinctTIDs = 4`, `0` lỗi |
+| `SCALE-NO-HOL` | Khi `W1` bị giữ khóa: MCP `3/3` (max `45.30 ms`), CLI `3/3` (max `183.24 ms`), hỗn hợp `3/3` (max `216.56 ms`) | Ngưỡng `400 ms`; `W1` trả `TIMEOUT` đúng hợp đồng |
+
+Trên fixture Win32 nhỏ (Tier 1, `11` nút / `8` control), MCP snapshot full giảm từ `71.21 ms` xuống `16.03 ms` (`4.44x`).
+
+## Kiểm thử và tái lập
+
+| Phạm vi | Lệnh | Kết quả tại commit này |
+| :--- | :--- | :--- |
+| `agent-desktop-core` | `cargo test -p agent-desktop-core` | `2,107` unit test + `2` doc-test PASS |
+| `agent-desktop` (bin) | `cargo test -p agent-desktop --bins` | `251` PASS, gồm `doc_literal_drift` (lệnh `cu` và tool `cu_*` trong README phải khớp CLI) |
+| `agent-desktop` (tích hợp) | `cargo test -p agent-desktop --tests` | `52` test trong `10` suite PASS (`cli_process`, `phase2_cli_wiring`, `phase2_mcp_wiring`, `mcp_process`, ...) |
+| Kịch bản video 4 agent | `python scripts/record_parallel_test_video.py` | `16/16` assertion PASS |
+
+CI ([`ci-windows.yml`](.github/workflows/ci-windows.yml)) chạy `cargo check` và `cargo test` cho `agent-desktop-core` và `agent-desktop-windows` trên `windows-latest` mỗi lần push hoặc mở pull request vào `main`.
+
+```powershell
+$env:CARGO_BUILD_JOBS = '4'
+cargo test -p agent-desktop-core
+cargo test -p agent-desktop --bins
+cargo test -p agent-desktop --tests
+
+python scripts/record_parallel_test_video.py     # chạy lại kịch bản 4 agent, ghi MP4 và GIF
+python scripts/readme_figures/make_all.py        # dựng lại 4 biểu đồ từ dữ liệu JSON trong docs/
+```
+
+Script quay video cần bản build `--release`, Python 3 với Pillow và `ffmpeg`; thêm `--json-out <file>` để ghi telemetry của lần chạy. Script biểu đồ cần Pillow, Chrome hoặc Edge, font Segoe UI và Cascadia Mono (chi tiết trong [`scripts/readme_figures/README.md`](scripts/readme_figures/README.md)). Lệnh chạy lại benchmark S1-S5 nằm ở mục 7 của [`docs/PHASE3_PARALLEL_BENCHMARK_REPORT.md`](docs/PHASE3_PARALLEL_BENCHMARK_REPORT.md).
+
+## Cấu trúc thư mục
 
 ```text
 computer-use/
-├── .github/workflows/
-│   └── ci-windows.yml                     # CI Windows (cargo check & cargo test cho core + windows)
+├── .github/workflows/ci-windows.yml       # CI: cargo check + cargo test (core, windows)
 ├── crates/
 │   ├── core/src/
-│   │   ├── snapshot/
-│   │   │   ├── structured.rs              # Phân tách 2 tầng regions vs controls + FxHasher per-region
-│   │   │   ├── incremental_diff.rs        # Incremental Diff Engine (delta vs full fallback >40%)
-│   │   │   └── thin_tree.rs               # Cờ chẩn đoán thin_tree tổng quát
-│   │   ├── control/
-│   │   │   ├── router.rs                  # Dual-Layer Execution Router (UIA Patterns -> Physical fallback)
-│   │   │   ├── stale_ref.rs               # Fingerprint & Stale-Ref validation
-│   │   │   └── verify.rs                  # Post-Action Verification Engine
-│   │   └── multi_agent/
-│   │       ├── registry.rs                # AgentRegistry, bảng màu tương phản cao, TTL & ref namespace
-│   │       ├── lease.rs                   # Per-Window Write Lease (FIFO) & Physical Input Mutex
-│   │       └── protocol.rs                # JSON framing protocol cho Named Pipe Hub
+│   │   ├── snapshot/                      # StructuredSnapshot, IncrementalDiffEngine, thin_tree
+│   │   ├── control/                       # ActionRouter, StaleRef, hậu kiểm
+│   │   └── multi_agent/                   # AgentRegistry, LockManager, giao thức hub
 │   ├── windows/
-│   │   ├── src/tree/chromium.rs           # Kế thừa is_shell_shaped & diagnose_thin_tree cho Windows
-│   │   ├── src/tree/walk/                 # UIA walker + CacheRequest + early pruning
-│   │   ├── src/control/
-│   │   │   ├── hybrid_executor.rs         # Win32 HybridExecutor + DPI-calibrated fallback
-│   │   │   └── uia_verifier.rs            # Live UIA state observer & post-action verifier
-│   │   ├── src/multi_cursor/
-│   │   │   ├── hub.rs                     # Multi-client Windows Named Pipe Hub & TTL reaper
-│   │   │   └── overlay.rs                 # Single-window Win32 Multi-Cursor Click-Through Overlay
-│   │   ├── examples/
-│   │   │   └── step5_multicursor_demo.rs  # Demo trực quan 3 con trỏ màu song song + Lease FIFO
-│   │   └── tests/
-│   │       ├── step1_live_uia_smoke.rs    # Live Windows UIA smoke test & benchmark (Bước 1)
-│   │       ├── step2_hybrid_control.rs    # Live Win32 Hybrid Control & Verification test (Bước 2A)
-│   │       ├── step2_multicursor_hub.rs   # Multi-Cursor Hub, Lease, Overlay & RTT benchmark (Bước 2B)
-│   │       └── step5_demo_benchmark.rs    # Benchmark tổng hợp 6 nhóm chỉ số & safety suite (Bước 5)
-│   ├── linux/                             # Adapter Linux (lộ trình mở rộng)
-│   ├── macos/                             # Adapter macOS (lộ trình mở rộng)
-│   └── ffi/                               # C ABI / FFI layer từ upstream
+│   │   ├── src/tree/                      # UIA walker, BulkUiaTreeSource, FIRST_TOUCH
+│   │   ├── src/control/                   # HybridExecutor, WindowActionMutex, PhysicalInputMutex
+│   │   ├── src/multi_cursor/              # MultiCursorHub (Named Pipe), overlay click-through
+│   │   ├── examples/                      # phase3_parallel_benchmark (S1-S4), demo đa con trỏ
+│   │   └── tests/                         # test UIA trực tiếp trên cửa sổ Win32 thật
+│   └── linux/, macos/, ffi/               # adapter và C ABI kế thừa từ upstream
+├── src/                                   # binary agent-desktop: CLI (cli_args/, dispatch/) và MCP (mcp/)
 ├── docs/
-│   ├── MCP_CLI_GUIDE.md                   # Hướng dẫn cấu hình MCP Server & CLI (Orca, Claude, Cursor, Antigravity)
-│   ├── PHASE1_REPORT.md                   # Báo cáo tổng kết Giai đoạn 1 (tiếng Việt)
-│   └── phase1-benchmark-results.json      # Dữ liệu Benchmark thực tế đo trên Windows 11
-├── probes/                                # Upstream test fixtures cho agent-desktop-windows
-├── src/                                   # CLI & MCP Server binary workspace member (`agent-desktop`)
-│   ├── cli_args/cu.rs                     # Định nghĩa tham số CLI cho `agent-desktop cu windows/snapshot/act/hub`
-│   ├── dispatch/cu.rs                     # Bộ điều phối in-process cho lệnh `agent-desktop cu`
-│   ├── mcp/phase1_tools.rs                # 4 MCP tools in-process (`cu_list_windows`, `cu_structured_snapshot`, `cu_hybrid_act`, `cu_multicursor_hub`)
-│   └── tests/
-│       ├── phase2_cli_wiring.rs           # Integration tests cho 4 lệnh CLI `agent-desktop cu`
-│       └── phase2_mcp_wiring.rs           # Integration tests cho 4 MCP tools `cu_*`
-├── LICENSE                                # Apache-2.0
-├── NOTICE                                 # Ghi nhận bản quyền upstream vercel-labs/agent-desktop v1.4.0
-└── Cargo.toml                             # Rust workspace (edition 2024)
+│   ├── assets/                            # biểu đồ README, GIF demo, ảnh kiểm chứng
+│   ├── videos/                            # video kiểm thử 4 agent
+│   ├── MCP_CLI_GUIDE.md, json-output.md   # hướng dẫn MCP/CLI, định dạng JSON
+│   └── PHASE1_REPORT.md, PHASE3_PARALLEL_BENCHMARK_REPORT.md, *-results.json
+├── scripts/
+│   ├── readme_figures/                    # mã nguồn 4 biểu đồ README
+│   ├── record_parallel_test_video.py      # kịch bản quay video 4 agent
+│   └── phase3_mcp_cli_parallel_bench.py, generate_phase3_visuals.py
+├── skills/, tests/, probes/, providers/   # skill cho agent, fixture và test kế thừa từ upstream
+├── LICENSE, NOTICE                        # Apache-2.0, ghi nhận upstream
+└── Cargo.toml                             # Rust workspace (edition 2024, rust-version 1.89)
 ```
 
----
+<details>
+<summary>Nhánh tính năng và tag checkpoint</summary>
 
-## Hướng dẫn build & kiểm thử (Windows)
+| Nhánh | Nội dung |
+| :--- | :--- |
+| `feat/vendor-agent-desktop` | Kế thừa `vercel-labs/agent-desktop v1.4.0` cùng `LICENSE`, `NOTICE` |
+| `feat/step1-ui-regions-diff` | `regions`/`controls`, `IncrementalDiffEngine`, `thin_tree` |
+| `feat/step2-hybrid-control` | Router 2 lớp, `StaleRef`, hậu kiểm UIA, `HybridExecutor` |
+| `feat/step2-multicursor-overlay` | `AgentRegistry`, `LockManager`, Named Pipe hub, overlay đa con trỏ |
+| `feat/step5-demo-benchmark` | Demo 3 agent, benchmark 6 nhóm chỉ số |
+| `feat/phase2-mcp-cli-integration` | 4 tool MCP `cu_*` và 4 lệnh `agent-desktop cu` |
+| `feat/phase2b-cdp-optin` | CDP opt-in cho cây Chromium/Electron mỏng |
+| `feat/phase2c-targeted-fallback-verify` | OCR vùng, khóa thao tác dùng chung giữa CLI và MCP |
+| `feat/phase3-perf-and-parallel-benchmark` | Tối ưu UIA/MCP/CLI, khóa theo `HWND`, benchmark S1-S5 |
+| `docs/readme-charts-video-demo` | README này, 4 biểu đồ, video kiểm thử |
 
-### Yêu cầu môi trường
-- Rust `stable` (`>= 1.89`, đã kiểm chứng trên `rustc 1.100.1` / `cargo 1.100.1`), target `x86_64-pc-windows-msvc`
-- Visual Studio / Build Tools với MSVC C++ và Windows 10/11 SDK
+| Tag | Commit |
+| :--- | :--- |
+| `checkpoint/phase1/complete-20261202` | `b28e97d` |
+| `checkpoint/phase2a/complete-20261202` | `0af33bd` |
+| `checkpoint/phase3/complete-20261204` | `ef438dd` |
+| `checkpoint/readme-video/media-ready-20261206` | `66ac836` |
 
-### Lệnh chạy Demo trực quan 3 con trỏ màu song song
-```powershell
-# Mở 3 cửa sổ Win32 thật + 3 con trỏ ảo màu có nhãn (Agent-Alpha, Agent-Beta, Agent-Gamma)
-cargo run -p agent-desktop-windows --example step5_multicursor_demo
+Danh sách đầy đủ: `git tag -l 'checkpoint/*'`.
 
-# Tùy chọn chạy nhanh cho kiểm thử tự động
-cargo run -p agent-desktop-windows --example step5_multicursor_demo -- --fast
-```
-
-### Lệnh kiểm tra và chạy kiểm thử
-```powershell
-cargo check -p agent-desktop-core -p agent-desktop-windows --examples --tests
-cargo clippy -p agent-desktop-core -p agent-desktop-windows --lib
-cargo test -p agent-desktop-core
-cargo test -p agent-desktop-windows --test step1_live_uia_smoke --test step2_hybrid_control --test step2_multicursor_hub --test step5_demo_benchmark -- --nocapture
-```
-
----
-
-## Kết quả kiểm thử & đo đạc thực tế (Windows 11, Rust `1.100.1`)
-
-### Bước 1 — UI Extraction & Incremental Diff
-- **`cargo test -p agent-desktop-windows --test step1_live_uia_smoke -- --nocapture`:** **1 / 1 PASSED**:
-  - Cửa sổ Win32 live (`3 regions`, `11 controls`, `thin_tree = false`) đi qua `walk_uia_subtree` (`CacheRequest` + early pruning) + `extract_structured_snapshot` + `IncrementalDiffEngine`.
-  - Thời gian trích xuất `extract_ms` (5 lượt liên tiếp): **min `5.68 ms`**, **median `9.94–14.41 ms`**, **max `23.12 ms`**.
-  - **Incremental Diff (cửa sổ không đổi):** `3,392 B` → `188 B` (**giảm `94.5%` kích thước payload JSON**).
-  - **Incremental Diff (thay đổi 1/6 vùng trong unit test workspace):** giảm **> 40%** kích thước payload JSON.
-
-### Bước 4 — Hợp nhất Hybrid Control & Multi-Cursor trên `main`
-- **`cargo check -p agent-desktop-core -p agent-desktop-windows`:** **PASS** (`0 errors`).
-- **`cargo test -p agent-desktop-core`:** **2,099 / 2,099 PASSED** + **2 / 2 doc-tests PASSED** (`0 failed`, bao gồm đầy đủ unit tests của `snapshot`, `control`, `multi_agent`).
-- **Nhánh A — `feat/step2-hybrid-control` (`step2_hybrid_control` — 1 / 1 PASSED):**
-  - Thực thi headless trực tiếp trên Win32 live controls (`Invoke`, `SetValue`, `Toggle`): **`act` ~`0.38–0.56 ms`** (`< 0.5 ms` ở `Toggle`), **`total` `4.0–6.5 ms`** (`4.21–5.60 ms` trên `main`), `probes = 1`, trạng thái **`DeliveredVerified`**.
-  - Kiểm chứng đầy đủ Stale-Ref detection và Policy Guard (chặn fallback vật lý khi không bật quyền).
-- **Nhánh B — `feat/step2-multicursor-overlay` (`step2_multicursor_hub` — 6 / 6 PASSED):**
-  - **3 agent song song trên 3 `HWND` khác nhau:** tự động cấp 3 màu tương phản riêng biệt (`#2563EB`, `#EA580C`, `#7C3AED`), giữ đồng thời 3 Per-Window Leases qua `Barrier` và hiển thị trên 1 cửa sổ Win32 Click-Through Overlay.
-  - **Tranh chấp cùng 1 `HWND` & Physical Input Mutex:** trả `WindowBusy { holder_agent_id }` và `PhysicalInputBusy { holder_agent_id }` khi quá timeout; FIFO waiter nhận lease ngay khi holder nhả (~`60.4 ms`); background TTL reaper tự dọn con trỏ ma và giải phóng lease mồ côi.
-  - **Named Pipe Hub `UpdateCursor` RTT (200 vòng lặp):** **p50 `68–101 µs`** (`min 40–45 µs`, `avg 76–85 µs`, `p95 181–240 µs`).
-  - **Multi-Cursor Overlay Rendering:** vẽ đồng thời 3 con trỏ màu + pill badge tên agent có edge-clamping, click ripple, typing indicator và idle fade-out vào premultiplied BGRA surface (`522x168`, `5,409` non-transparent pixels) trên dual-monitor Virtual Screen (`3840x1080` / `3456x1080`).
-
-### Bước 5 — Benchmark tổng hợp & Đối chiếu Vision (Hoàn tất Giai đoạn 1)
-Xem phân tích chi tiết tại **[`docs/PHASE1_REPORT.md`](docs/PHASE1_REPORT.md)** và dữ liệu gốc tại **[`docs/phase1-benchmark-results.json`](docs/phase1-benchmark-results.json)**.
-
-| Nhóm chỉ số (`step5_demo_benchmark`, Windows 11 `1920x1080`) | Kết quả thực tế | Đối chiếu / Ghi chú |
-| :--- | :--- | :--- |
-| **Observe Latency (P50 / P95)** | UIA `CacheRequest`: **`16.82 ms` / `51.08 ms`** | Local Screenshot PNG: `260.91 ms` / `321.95 ms` (**nhanh hơn `15.51x`** cục bộ; VLM tham chiếu `500–3,000 ms`) |
-| **Act + Verify Lớp 1 (P50)** | `Invoke`: **`0.47 ms`** (tot `5.24 ms`) \| `SetValue`: **`0.46 ms`** (tot `4.30 ms`) \| `Toggle`: **`0.53 ms`** (tot `5.62 ms`) | Thực thi headless không chiếm chuột/focus |
-| **Parallel Speedup (3 cửa sổ)** | Tuần tự `178.11 ms` → Song song **`132.75 ms`** (**`1.34x`**) | 3 agent chạy đồng thời qua `MultiCursorHub` + Per-Window Lease |
-| **Payload / Token Footprint** | Full JSON **`3,035 B`** \| Delta đổi 1 control **`934 B`** \| Delta không đổi **`190 B`** | Giảm **`93.74%`** vs Full JSON và **`99.94%`** vs Screenshot PNG (`334,932 B` / Base64 `446,576 B`) |
-| **Hub IPC & Overlay Overhead** | Pipe `UpdateCursor` RTT P50 **`39.1 µs`** (P95 `40.9 µs`) \| Render 3 con trỏ P50 **`1.58 ms`** | Premultiplied BGRA `896x158` (`7,436` px) trên `3840x1080` Virtual Screen |
-| **Safety & Reliability** | `DeliveredVerified`: **`135 / 135 (100.0%)`** | Chặn đúng `StaleRef` (`2/2`), `PolicyDenied` (`4/4`), `WindowBusy` (`1/1`) + FIFO handover |
-
----
-
-## Phase 3 — Tối ưu Hiệu năng & Benchmark Đa luồng (`Before 117e0fb` vs `After 655f872`)
-
-Nhánh `feat/phase3-perf-and-parallel-benchmark` hoàn tất hợp nhất tối ưu Windows UIA (`BulkUiaTreeSource`, per-HWND `WindowActionMutex`, `with_fast_hwnd_connection` `80 ms` loại bỏ spike `+2,000 ms`, `list_windows_live` PID cache), MCP Worker Pool + chuẩn hóa `SCREAMING_SNAKE_CASE` & `TIMEOUT` (`disposition = not_delivered/safe`), `S4` TTL `30,000 ms`, và `--release` LTO (`opt-level = 3`), được đo đối chiếu trên cùng **Multi-TID STA fixture** (`DistinctTIDs == N`, `20` vòng + `3` warmup) và **Windows 11 WinUI3 `Notepad.exe`** thật (`SW_SHOWNOACTIVATE`, `allow_physical_fallback = false`, `0` rò rỉ PID):
-
-| Hạng mục Benchmark | Before (`117e0fb`) | After (`655f872`) | Mức cải thiện |
-| :--- | ---: | ---: | ---: |
-| **Warm MCP `set_value` (`S5`, N=1)** | 306.29 ms | **4.78 ms** | **`64.08x`** |
-| **Warm MCP 5-Op Cycle (`S5`, N=4)** | 2597.90 ms (1.49 cyc/s) | **358.43 ms (10.65 cyc/s)** | **`7.25x`** |
-| **Cold CLI `set_value` (`S5`, N=1 / N=8)** | 333.52 / 1257.09 ms | **73.74 / 103.86 ms** | **`4.52x` / `12.10x`** |
-| **Parallel Layer-1 Act (`S2`, N=2 / N=4)** | 142.1 / 224.6 ops/s | **242.4 (2.07x) / 273.6 (2.34x) ops/s** | **`2.34x` Multi-TID** |
-| **Mixed + Hub IPC (`S4`, N=4 / N=8)** | 135 / 115 msg/s | **177 / 151 msg/s (`ipc_errors = 0`, `verified = true`)** | **Zero IPC loss** |
-| **Win11 Notepad 1-Tab Snapshot (MCP Full / Delta)** | 401.15 / 426.19 ms | **59.42 / 56.45 ms** | **`6.75x` / `7.55x`** |
-| **Win11 Notepad `cu_hybrid_act` (`N=4`)** | 914.22 ms (4.31 ops/s) | **16.46 ms (222.35 ops/s)** | **`55.53x`** |
-| **`list_windows_live` (`cu windows` N=1/4, MCP N=1)** | 148.38 / 154.74 / 148.24 ms | **47.51 / 55.60 / 8.32 ms** | **SLA `< 150/165 ms`** |
-| **`SCALE-NO-HOL` (`W1` held vs `W2..W4` `< 400 ms`)** | Chặn chéo khi giữ global lock | **`3/3` MCP (max 45.30 ms), `3/3` CLI (max 183.24 ms), `3/3` Mixed (max 216.56 ms)** | **PASS 100%** |
-
-- **Báo cáo & Dữ liệu JSON chi tiết:** [`docs/PHASE3_PARALLEL_BENCHMARK_REPORT.md`](docs/PHASE3_PARALLEL_BENCHMARK_REPORT.md) | [`docs/phase3-parallel-benchmark-results.json`](docs/phase3-parallel-benchmark-results.json)
-
-![Phase 3 Latency Before vs After](docs/assets/phase3-latency-before-after.png)
-![Phase 3 Parallel Scaling](docs/assets/phase3-parallel-scaling.png)
-![Phase 3 Parallel Execution Verification](docs/assets/phase3-parallel-verification.png)
-
----
-
-## Tiến độ Dự án
-
-| Giai đoạn / Bước | Hạng mục | Trạng thái |
-| :--- | :--- | :--- |
-| **Giai đoạn 1 — Bước 1** | Nghiên cứu & chốt kiến trúc trích xuất UI có cấu trúc (UIA, `CacheRequest`, pruning, `regions`/`controls`, incremental diff, `thin_tree`) | Hoàn thành |
-| **Giai đoạn 1 — Bước 2** | Nghiên cứu & chốt kiến trúc thực thi Hybrid Dual-Layer & Multi-Cursor song song (Named Pipe Hub, Overlay, Per-Window Lease, Short Physical Mutex) | Hoàn thành |
-| **Giai đoạn 1 — Bước 3** | Kế thừa `vercel-labs/agent-desktop v1.4.0` (`feat/vendor-agent-desktop`) và triển khai lõi Bước 1 (`feat/step1-ui-regions-diff`) | Hoàn thành (đã merge vào `main`) |
-| **Giai đoạn 1 — Bước 4** | Triển khai & hợp nhất tầng thực thi Bước 2 (`feat/step2-hybrid-control` & `feat/step2-multicursor-overlay`: Hybrid Dual-Layer, Named Pipe Hub, Win32 Multi-Cursor Overlay, Per-Window Lease & Short Physical Mutex) | Hoàn thành (đã merge vào `main`) |
-| **Giai đoạn 1 — Bước 5** | Tích hợp end-to-end, demo đa agent song song 3 con trỏ màu, benchmark tổng hợp 6 nhóm chỉ số & Báo cáo Giai đoạn 1 (`feat/step5-demo-benchmark`) | Hoàn thành (đã merge vào `main`) |
-| **Giai đoạn 2 — Phase 2A** | Đấu nối MCP Server (`cu_list_windows`, `cu_structured_snapshot`, `cu_hybrid_act`, `cu_multicursor_hub`), CLI (`agent-desktop cu windows/snapshot/act/hub`), hướng dẫn `docs/MCP_CLI_GUIDE.md` & kiểm thử tích hợp (`feat/phase2-mcp-cli-integration`) | Hoàn thành (chờ duyệt merge) |
-| **Giai đoạn 3 — Optimization & Parallel Bench** | Tối ưu UIA/MCP/CLI (`BulkUiaTreeSource`, per-HWND `WindowActionMutex`, `with_fast_hwnd_connection` 80ms, PID cache, `SCREAMING_SNAKE_CASE`), đo Multi-TID Before vs After S1–S5 + Win11 `Notepad.exe` & 3 ảnh kiểm chứng (`feat/phase3-perf-and-parallel-benchmark`) | Hoàn thành (chờ Dual QA Gate Wave 4) |
-
----
+</details>
 
 ## Giấy phép
 
-Dự án phát hành theo giấy phép **Apache-2.0**, bảo toàn đầy đủ bản quyền và thông báo ghi nhận từ `vercel-labs/agent-desktop`.
+Apache-2.0, xem [`LICENSE`](LICENSE). Mã kế thừa từ `vercel-labs/agent-desktop` giữ nguyên ghi nhận trong [`NOTICE`](NOTICE).
