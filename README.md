@@ -10,7 +10,7 @@ Dự án kế thừa và mở rộng [`vercel-labs/agent-desktop`](https://githu
 
 ![Kiểm thử tự động 4 Agent chạy song song hoàn toàn headless qua UIA Layer-1 và PrintWindow](docs/assets/parallel-multi-agent-test-demo.gif)
 
-Video gốc: [`docs/videos/computer-use-parallel-test.mp4`](docs/videos/computer-use-parallel-test.mp4) (`1280x720 @ 24fps`, H.264/avc1 `+faststart`, `20.0s`, `701 KB`). Ảnh đối chứng `PrintWindow`: [`docs/assets/phase3-parallel-verification.png`](docs/assets/phase3-parallel-verification.png). Script tái tạo: [`scripts/record_parallel_test_video.py`](scripts/record_parallel_test_video.py).
+Video gốc: [`docs/videos/computer-use-parallel-test.mp4`](docs/videos/computer-use-parallel-test.mp4) (`1280x720 @ 24fps`, H.264/avc1 `+faststart`, `20.0s`, `701 KB`). Telemetry của lần chạy: [`docs/videos/parallel-test-video-telemetry.json`](docs/videos/parallel-test-video-telemetry.json). Ảnh đối chứng `PrintWindow`: [`docs/assets/phase3-parallel-verification.png`](docs/assets/phase3-parallel-verification.png). Script tái tạo: [`scripts/record_parallel_test_video.py`](scripts/record_parallel_test_video.py).
 
 Video ghi một lần chạy thật: 4 agent (`MultiCursorHub` headless) điều khiển 4 cửa sổ Win32 trên 4 luồng STA riêng (`DistinctHWNDs = 4`, `DistinctTIDs = 4`, mở bằng `SW_SHOWNOACTIVATE`, chụp bằng `PrintWindow`). Kết quả: `16/16` assertion PASS, `allow_physical_fallback = false`, `mouse_moved = false` (`0.0 px`), `focus_stolen = false`, `leaked_pids = 0`.
 
@@ -180,7 +180,9 @@ Trên fixture Win32 nhỏ (Tier 1, `11` nút / `8` control), MCP snapshot full g
 | :--- | :--- | :--- |
 | `agent-desktop-core` | `cargo test -p agent-desktop-core` | `2,107` unit test + `2` doc-test PASS |
 | `agent-desktop` (bin) | `cargo test -p agent-desktop --bins` | `251` PASS, gồm `doc_literal_drift` (lệnh `cu` và tool `cu_*` trong README phải khớp CLI) |
-| `agent-desktop` (tích hợp) | `cargo test -p agent-desktop --tests` | `52` test trong `10` suite PASS (`cli_process`, `phase2_cli_wiring`, `phase2_mcp_wiring`, `mcp_process`, ...) |
+| `agent-desktop` (tích hợp) | `cargo test -p agent-desktop --test '*'` | `52` test trong `10` suite PASS (`cli_process`, `phase2_cli_wiring`, `phase2_mcp_wiring`, `mcp_process`, ...) |
+
+Tổng `2,410` test trên badge là `2,107` unit test của core, `251` unit test của bin và `52` test tích hợp; tính thêm `2` doc-test của core là `2,412`. Lệnh `cargo test -p agent-desktop --tests` chạy cả `251` unit test của bin lẫn `52` test tích hợp; `--test '*'` chỉ chạy `52` test tích hợp.
 | Kịch bản video 4 agent | `python scripts/record_parallel_test_video.py` | `16/16` assertion PASS |
 
 CI ([`ci-windows.yml`](.github/workflows/ci-windows.yml)) chạy `cargo check` và `cargo test` cho `agent-desktop-core` và `agent-desktop-windows` trên `windows-latest` mỗi lần push hoặc mở pull request vào `main`.
@@ -188,8 +190,7 @@ CI ([`ci-windows.yml`](.github/workflows/ci-windows.yml)) chạy `cargo check` v
 ```powershell
 $env:CARGO_BUILD_JOBS = '4'
 cargo test -p agent-desktop-core
-cargo test -p agent-desktop --bins
-cargo test -p agent-desktop --tests
+cargo test -p agent-desktop --tests      # 251 unit test của bin + 52 test tích hợp
 
 python scripts/record_parallel_test_video.py     # chạy lại kịch bản 4 agent, ghi MP4 và GIF
 python scripts/readme_figures/make_all.py        # dựng lại 4 biểu đồ từ dữ liệu JSON trong docs/
@@ -217,7 +218,7 @@ computer-use/
 ├── src/                                   # binary agent-desktop: CLI (cli_args/, dispatch/) và MCP (mcp/)
 ├── docs/
 │   ├── assets/                            # biểu đồ README, GIF demo, ảnh kiểm chứng
-│   ├── videos/                            # video kiểm thử 4 agent
+│   ├── videos/                            # video kiểm thử 4 agent, parallel-test-video-telemetry.json
 │   ├── MCP_CLI_GUIDE.md, json-output.md   # hướng dẫn MCP/CLI, định dạng JSON
 │   └── PHASE1_REPORT.md, PHASE3_PARALLEL_BENCHMARK_REPORT.md, *-results.json
 ├── scripts/

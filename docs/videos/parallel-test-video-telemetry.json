@@ -1,0 +1,446 @@
+{
+  "binary_name": "agent-desktop.exe",
+  "pipe_name": "\\\\.\\pipe\\cu-video-demo-476-60372",
+  "allow_physical_fallback": false,
+  "agents": [
+    {
+      "agent_id": "alpha-qa",
+      "agent_name": "Alpha QA",
+      "cursor_color": "#FF6B6B",
+      "slot": "W1",
+      "window_title": "Test Target W1 \u00b7 Alpha",
+      "hwnd": 786566,
+      "hwnd_hex": "0xc0086",
+      "tid": 23592,
+      "control_centers": {
+        "edit": [
+          276.0,
+          190.0
+        ],
+        "toggle": [
+          369.0,
+          125.0
+        ],
+        "save": [
+          114.0,
+          125.0
+        ],
+        "validate": [
+          228.0,
+          125.0
+        ]
+      },
+      "act1_snapshot_mcp_ms": 568.35,
+      "act1_snapshot_cli_ms": 600.95,
+      "act2_set_value_ms": 14.4211,
+      "act2_set_value_rpc_ms": 19.13,
+      "act2_toggle_ms": 24.758100000000002,
+      "act2_invoke_ms": 46.440000000000005,
+      "act2_full_bytes": 23553,
+      "act2_delta_bytes": 1311,
+      "act2_reduction_pct": 94.43,
+      "act2_cli_full_bytes": 26046,
+      "act2_cli_delta_bytes": 1755,
+      "act2_cli_reduction_pct": 93.26,
+      "act3_nohol_rpc_ms": 229.55,
+      "act3_nohol_total_ms": null,
+      "act3_nohol_verdict": "TIMEOUT",
+      "hub_coords_after_set": [
+        276.0,
+        190.0
+      ],
+      "hub_coords_after_toggle": [
+        369.0,
+        125.0
+      ],
+      "hub_coords_after_invoke": [
+        114.0,
+        125.0
+      ],
+      "hub_coords_after_nohol": [
+        114.0,
+        125.0
+      ],
+      "hub_final_state": "idle",
+      "observed_states": [
+        "clicking",
+        "idle",
+        "typing"
+      ]
+    },
+    {
+      "agent_id": "bravo-qa",
+      "agent_name": "Bravo QA",
+      "cursor_color": "#4ECDC4",
+      "slot": "W2",
+      "window_title": "Test Target W2 \u00b7 Bravo",
+      "hwnd": 200834,
+      "hwnd_hex": "0x31082",
+      "tid": 15656,
+      "control_centers": {
+        "edit": [
+          786.0,
+          190.0
+        ],
+        "toggle": [
+          879.0,
+          125.0
+        ],
+        "save": [
+          624.0,
+          125.0
+        ],
+        "validate": [
+          738.0,
+          125.0
+        ]
+      },
+      "act1_snapshot_mcp_ms": 560.12,
+      "act1_snapshot_cli_ms": 615.14,
+      "act2_set_value_ms": 13.2589,
+      "act2_set_value_rpc_ms": 17.61,
+      "act2_toggle_ms": 23.1406,
+      "act2_invoke_ms": 48.0266,
+      "act2_full_bytes": 23576,
+      "act2_delta_bytes": 1314,
+      "act2_reduction_pct": 94.43,
+      "act2_cli_full_bytes": 25696,
+      "act2_cli_delta_bytes": 1748,
+      "act2_cli_reduction_pct": 93.2,
+      "act3_nohol_rpc_ms": 9.03,
+      "act3_nohol_total_ms": 5.9654,
+      "act3_nohol_verdict": "delivered_verified",
+      "hub_coords_after_set": [
+        786.0,
+        190.0
+      ],
+      "hub_coords_after_toggle": [
+        879.0,
+        125.0
+      ],
+      "hub_coords_after_invoke": [
+        624.0,
+        125.0
+      ],
+      "hub_coords_after_nohol": [
+        786.0,
+        190.0
+      ],
+      "hub_final_state": "idle",
+      "observed_states": [
+        "clicking",
+        "idle",
+        "typing"
+      ]
+    },
+    {
+      "agent_id": "charlie-qa",
+      "agent_name": "Charlie QA",
+      "cursor_color": "#FFE66D",
+      "slot": "W3",
+      "window_title": "Test Target W3 \u00b7 Charlie",
+      "hwnd": 200074,
+      "hwnd_hex": "0x30d8a",
+      "tid": 26476,
+      "control_centers": {
+        "edit": [
+          276.0,
+          526.0
+        ],
+        "toggle": [
+          369.0,
+          461.0
+        ],
+        "save": [
+          114.0,
+          461.0
+        ],
+        "validate": [
+          228.0,
+          461.0
+        ]
+      },
+      "act1_snapshot_mcp_ms": 569.86,
+      "act1_snapshot_cli_ms": 590.69,
+      "act2_set_value_ms": 12.2319,
+      "act2_set_value_rpc_ms": 16.06,
+      "act2_toggle_ms": 24.0566,
+      "act2_invoke_ms": 41.101800000000004,
+      "act2_full_bytes": 23787,
+      "act2_delta_bytes": 1323,
+      "act2_reduction_pct": 94.44,
+      "act2_cli_full_bytes": 26282,
+      "act2_cli_delta_bytes": 1771,
+      "act2_cli_reduction_pct": 93.26,
+      "act3_nohol_rpc_ms": 6.35,
+      "act3_nohol_total_ms": 3.7702999999999998,
+      "act3_nohol_verdict": "delivered_verified",
+      "hub_coords_after_set": [
+        276.0,
+        526.0
+      ],
+      "hub_coords_after_toggle": [
+        369.0,
+        461.0
+      ],
+      "hub_coords_after_invoke": [
+        114.0,
+        461.0
+      ],
+      "hub_coords_after_nohol": [
+        276.0,
+        526.0
+      ],
+      "hub_final_state": "idle",
+      "observed_states": [
+        "clicking",
+        "idle",
+        "typing"
+      ]
+    },
+    {
+      "agent_id": "delta-qa",
+      "agent_name": "Delta QA",
+      "cursor_color": "#A8E6CF",
+      "slot": "W4",
+      "window_title": "Test Target W4 \u00b7 Delta",
+      "hwnd": 200152,
+      "hwnd_hex": "0x30dd8",
+      "tid": 14476,
+      "control_centers": {
+        "edit": [
+          786.0,
+          526.0
+        ],
+        "toggle": [
+          879.0,
+          461.0
+        ],
+        "save": [
+          624.0,
+          461.0
+        ],
+        "validate": [
+          738.0,
+          461.0
+        ]
+      },
+      "act1_snapshot_mcp_ms": 567.42,
+      "act1_snapshot_cli_ms": 608.91,
+      "act2_set_value_ms": 13.2498,
+      "act2_set_value_rpc_ms": 17.37,
+      "act2_toggle_ms": 9.9544,
+      "act2_invoke_ms": 44.2738,
+      "act2_full_bytes": 23583,
+      "act2_delta_bytes": 1314,
+      "act2_reduction_pct": 94.43,
+      "act2_cli_full_bytes": 26079,
+      "act2_cli_delta_bytes": 1759,
+      "act2_cli_reduction_pct": 93.26,
+      "act3_nohol_rpc_ms": 9.75,
+      "act3_nohol_total_ms": 6.243,
+      "act3_nohol_verdict": "delivered_verified",
+      "hub_coords_after_set": [
+        786.0,
+        526.0
+      ],
+      "hub_coords_after_toggle": [
+        879.0,
+        461.0
+      ],
+      "hub_coords_after_invoke": [
+        624.0,
+        461.0
+      ],
+      "hub_coords_after_nohol": [
+        786.0,
+        526.0
+      ],
+      "hub_final_state": "idle",
+      "observed_states": [
+        "clicking",
+        "idle",
+        "typing"
+      ]
+    }
+  ],
+  "distinct_hwnds": 4,
+  "distinct_tids": 4,
+  "mouse_moved": false,
+  "cursor_delta_px": 0.0,
+  "focus_stolen": false,
+  "leaked_pids": 0,
+  "alive_hwnds_after_teardown": 0,
+  "assertions_passed": 16,
+  "assertions_total": 16,
+  "assertions": [
+    {
+      "id": "A01",
+      "act": "ACT 1",
+      "title": "cu_list_windows & cu windows discover 4 Multi-TID STA windows",
+      "passed": true,
+      "detail": "DistinctHWNDs=4 DistinctTIDs=4 mcp=1.29ms cli=22.80ms"
+    },
+    {
+      "id": "A02",
+      "act": "ACT 1",
+      "title": "SW_SHOWNOACTIVATE isolation keeps mouse_moved=false & foreground intact",
+      "passed": true,
+      "detail": "cursor_delta_px=0 focus_stolen=false"
+    },
+    {
+      "id": "A03",
+      "act": "ACT 1",
+      "title": "MultiCursorHub starts headless and registers 4 color-coded agents",
+      "passed": true,
+      "detail": "enable_overlay=false registered=4/4"
+    },
+    {
+      "id": "A04",
+      "act": "ACT 1",
+      "title": "4x parallel cu_structured_snapshot & CLI baseline complete",
+      "passed": true,
+      "detail": "4-way wall=1177.21ms regions=11 controls=92"
+    },
+    {
+      "id": "A05",
+      "act": "ACT 2",
+      "title": "4x parallel SetValue Layer-1 delivered_verified & cursor_updated=true",
+      "passed": true,
+      "detail": "wall=19.24ms max_op=14.42ms"
+    },
+    {
+      "id": "A06",
+      "act": "ACT 2",
+      "title": "4x parallel Toggle (Auto-Verify) delivered_verified",
+      "passed": true,
+      "detail": "wall=28.93ms max_op=24.76ms"
+    },
+    {
+      "id": "A07",
+      "act": "ACT 2",
+      "title": "4x parallel Invoke (Save) delivered_verified",
+      "passed": true,
+      "detail": "wall=53.46ms max_op=48.03ms"
+    },
+    {
+      "id": "A08",
+      "act": "ACT 2",
+      "title": "Zero Overwrites across W1..W4 & MultiCursorHub preserves 4/4 colors/names",
+      "passed": true,
+      "detail": "zero_overwrites=true profiles_intact=4/4"
+    },
+    {
+      "id": "A09",
+      "act": "ACT 2",
+      "title": "MultiCursorHub active cursors return cleanly to idle (4/4)",
+      "passed": true,
+      "detail": "idle=4/4 observed_states={'alpha-qa': ['clicking', 'idle', 'typing'], 'bravo-qa': ['clicking', 'idle', 'typing'], 'charlie-qa': ['clicking', 'idle', 'typing'], 'delta-qa': ['clicking', 'idle', 'typing']}"
+    },
+    {
+      "id": "A10",
+      "act": "ACT 2",
+      "title": "Incremental diff emits compact delta (>90% payload reduction)",
+      "passed": true,
+      "detail": "MCP 23553B->1311B (-94.4%) | CLI 26046B->1755B (-93.3%, unchanged=203B)"
+    },
+    {
+      "id": "A11",
+      "act": "ACT 3",
+      "title": "SCALE-NO-HOL: W2..W4 finish <50 ms in parallel while W1 mutex is held",
+      "passed": true,
+      "detail": "3/3 <50ms: W2=5.97ms W3=3.77ms W4=6.24ms"
+    },
+    {
+      "id": "A12",
+      "act": "ACT 3",
+      "title": "Contended W1 returns TIMEOUT + not_delivered/safe disposition",
+      "passed": true,
+      "detail": "code=TIMEOUT rpc_ms=229.55ms disp=not_delivered/safe"
+    },
+    {
+      "id": "A13",
+      "act": "ACT 3",
+      "title": "BoundsShifted rejects stale @ref with STALE_REF (bounds_shifted)",
+      "passed": true,
+      "detail": "code=STALE_REF kind=bounds_shifted shift_px=82.365041127896"
+    },
+    {
+      "id": "A14",
+      "act": "ACT 3",
+      "title": "Rejected STALE_REF returns not_delivered/safe with Zero Overwrites",
+      "passed": true,
+      "detail": "disposition=not_delivered/safe W1_Edit_untouched=true"
+    },
+    {
+      "id": "A15",
+      "act": "ACT 4",
+      "title": "End-of-run cursor_delta_px=0 (mouse_moved=false) & focus preserved",
+      "passed": true,
+      "detail": "mouse_moved=false cursor_delta_px=0 focus_stolen=false"
+    },
+    {
+      "id": "A16",
+      "act": "ACT 4",
+      "title": "Hub stopped, 4/4 HWNDs destroyed, leaked_pids=0",
+      "passed": true,
+      "detail": "hub_stopped=true alive_hwnds=0 leaked_pids=0"
+    }
+  ],
+  "act1": {
+    "cu_list_windows_ms": 1.29,
+    "cu_windows_cli_ms": 22.8,
+    "parallel_snapshot_wall_ms": 1177.21,
+    "regions_per_window": 11,
+    "controls_per_window": 92
+  },
+  "act2": {
+    "set_value_wall_ms": 19.24,
+    "toggle_wall_ms": 28.93,
+    "invoke_wall_ms": 53.46,
+    "mcp_full_bytes_avg": 23624.8,
+    "mcp_delta_bytes_avg": 1315.5,
+    "mcp_diff_reduction_pct_avg": 94.43,
+    "cli_full_bytes_avg": 26025.8,
+    "cli_delta_bytes_avg": 1758.2,
+    "cli_diff_reduction_pct_avg": 93.25,
+    "cli_unchanged_diff_bytes": 203,
+    "zero_overwrites": true,
+    "profiles_intact": true
+  },
+  "act3": {
+    "nohol_wall_ms": 229.72,
+    "w2_w4_total_ms": [
+      5.97,
+      3.77,
+      6.24
+    ],
+    "w2_w4_rpc_ms": [
+      9.03,
+      6.35,
+      9.75
+    ],
+    "w1_timeout_code": "TIMEOUT",
+    "w1_timeout_rpc_ms": 229.55,
+    "w1_timeout_disposition": {
+      "delivery": "not_delivered",
+      "retry": "safe"
+    },
+    "stale_ref_code": "STALE_REF",
+    "stale_ref_kind": "bounds_shifted",
+    "stale_ref_center_shift_px": 82.365041127896,
+    "stale_ref_disposition": {
+      "delivery": "not_delivered",
+      "retry": "safe"
+    },
+    "stale_ref_cli_ms": 66.94
+  },
+  "media": {
+    "mp4_rel": "docs/videos/computer-use-parallel-test.mp4",
+    "gif_rel": "docs/assets/parallel-multi-agent-test-demo.gif",
+    "mp4_bytes": 701306,
+    "mp4_sha256": "a03760dcd4153cb81286a84d3cbc86f4e4e9e09f5aa5d8a8d48a7ae027f472e3",
+    "gif_bytes": 1821124,
+    "gif_sha256": "fde5a11c395b94bf10778af56346a5f1230c34f487c62a9d84fa628bd87a26b1"
+  }
+}
