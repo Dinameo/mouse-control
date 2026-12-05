@@ -181,9 +181,9 @@ Trên fixture Win32 nhỏ (Tier 1, `11` nút / `8` control), MCP snapshot full g
 | `agent-desktop-core` | `cargo test -p agent-desktop-core` | `2,107` unit test + `2` doc-test PASS |
 | `agent-desktop` (bin) | `cargo test -p agent-desktop --bins` | `251` PASS, gồm `doc_literal_drift` (lệnh `cu` và tool `cu_*` trong README phải khớp CLI) |
 | `agent-desktop` (tích hợp) | `cargo test -p agent-desktop --test '*'` | `52` test trong `10` suite PASS (`cli_process`, `phase2_cli_wiring`, `phase2_mcp_wiring`, `mcp_process`, ...) |
+| Kịch bản video 4 agent | `python scripts/record_parallel_test_video.py` | `16/16` assertion PASS |
 
 Tổng `2,410` test trên badge là `2,107` unit test của core, `251` unit test của bin và `52` test tích hợp; tính thêm `2` doc-test của core là `2,412`. Lệnh `cargo test -p agent-desktop --tests` chạy cả `251` unit test của bin lẫn `52` test tích hợp; `--test '*'` chỉ chạy `52` test tích hợp.
-| Kịch bản video 4 agent | `python scripts/record_parallel_test_video.py` | `16/16` assertion PASS |
 
 CI ([`ci-windows.yml`](.github/workflows/ci-windows.yml)) chạy `cargo check` và `cargo test` cho `agent-desktop-core` và `agent-desktop-windows` trên `windows-latest` mỗi lần push hoặc mở pull request vào `main`.
 
