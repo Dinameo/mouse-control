@@ -409,7 +409,7 @@ fn resolve_target_window_fast(
             ErrorCode::WindowNotFound,
             format!("No window matches '{target}'"),
         )
-        .with_suggestion("Run `agent-desktop cu windows` to list available windows.")
+        .with_suggestion("Run `mc windows` (or `mouse-control mc windows`) to list available windows.")
         .into()),
         1 => Ok((matches[0].clone(), deadline)),
         _ => {

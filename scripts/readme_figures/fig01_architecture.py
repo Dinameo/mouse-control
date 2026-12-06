@@ -1,4 +1,4 @@
-"""01-system-architecture.png: end-to-end computer-use architecture."""
+"""01-system-architecture.png: end-to-end mouse-control architecture."""
 import sys
 
 from figlib import (AMBER, CORAL, CYAN, EMERALD, FAINT, INDIGO, INK, LINE, MUTED, PANEL, SLATE, C_CYAN,
@@ -14,8 +14,8 @@ def build(d, outdir):
     lo, hi = d["payload"]["wire_reduction_range_pct"]
     s4 = {r["n"]: r for r in d["s4"]}
 
-    f.text(L, 46, "computer-use architecture: accessibility-first, dual-layer, multi-cursor", size=24, bold=True)
-    f.text(L, 74, "One binary (agent-desktop) serves MCP and CLI agents over Windows UI Automation. "
+    f.text(L, 46, "mouse-control architecture: accessibility-first, dual-layer, multi-cursor", size=24, bold=True)
+    f.text(L, 74, "One binary (mouse-control / mc) serves MCP and CLI agents over Windows UI Automation. "
                   "Code reference: main @ ef438dd.", size=14, fill=MUTED)
 
     def band(y, h, label, fam):
@@ -27,18 +27,18 @@ def build(d, outdir):
 
     # ------------------------------------------------ band 1: clients
     band(94, 152, "1  CLIENT / AGENT SURFACE", SLATE)
-    f.rect(IL, 136, 640, 96, fill=INDIGO[0], stroke=INDIGO[1], rx=10, sw=1.4, name="mcp")
-    f.text(IL + 14, 162, [("MCP server over stdio  ", {}), ("agent-desktop mcp", {"mono": True, "bold": False})],
+    f.rect(IL, 136, 616, 96, fill=INDIGO[0], stroke=INDIGO[1], rx=10, sw=1.4, name="mcp")
+    f.text(IL + 14, 162, [("MCP server over stdio  ", {}), ("mouse-control mcp", {"mono": True, "bold": False})],
            size=16, bold=True, box="mcp")
     f.text(IL + 14, 186, "McpWorkerPool: 8 warm MTA worker threads, FIFO queue of 64 calls", size=14,
            fill=MUTED, box="mcp")
     f.text(IL + 14, 210, "cu_list_windows | cu_structured_snapshot | cu_hybrid_act | cu_multicursor_hub",
            size=13, mono=True, fill=INDIGO[2], box="mcp")
-    x2 = IL + 640 + 32
+    x2 = IL + 616 + 20
     f.rect(x2, 136, IR - x2, 96, fill=SLATE[0], stroke=SLATE[1], rx=10, sw=1.4, name="cli")
-    f.text(x2 + 14, 162, [("CLI  ", {}), ("agent-desktop cu", {"mono": True, "bold": False})], size=16, bold=True,
+    f.text(x2 + 14, 162, [("CLI  ", {}), ("mouse-control mc / mc", {"mono": True, "bold": False})], size=16, bold=True,
            box="cli")
-    f.text(x2 + 14, 186, "windows | snapshot [--diff] | act | hub", size=13, mono=True, fill=SLATE[2], box="cli")
+    f.text(x2 + 14, 186, "windows | snapshot [--diff] | act | hub | ocr", size=13, mono=True, fill=SLATE[2], box="cli")
     f.text(x2 + 14, 210, "one cold process per call, same core", size=14, fill=MUTED, box="cli")
 
     # arrow band1 -> band2

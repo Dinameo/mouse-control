@@ -60,3 +60,53 @@ fn pre_dispatch_failures_are_always_safe_to_retry() {
         );
     }
 }
+
+#[test]
+fn mc_shorthand_rewrites_cu_actions_and_preserves_standard_commands() {
+    fn run(argv: &[&str]) -> Vec<String> {
+        crate::rewrite_mc_shorthand_args(argv.iter().map(std::ffi::OsString::from).collect())
+            .into_iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    assert_eq!(
+        run(&["mc", "windows", "--title", "Notepad"]),
+        vec!["mc", "mc", "windows", "--title", "Notepad"]
+    );
+    assert_eq!(
+        run(&[r"C:\Users\nhan\.cargo\bin\MC.EXE", "act", "--window", "Notepad"]),
+        vec![r"C:\Users\nhan\.cargo\bin\MC.EXE", "mc", "act", "--window", "Notepad"]
+    );
+    assert_eq!(
+        run(&["mc.exe", "hub", "--no-overlay"]),
+        vec!["mc.exe", "mc", "hub", "--no-overlay"]
+    );
+    assert_eq!(
+        run(&["mc", "ocr", "--bounds", "0,0,100,100"]),
+        vec!["mc", "mc", "ocr", "--bounds", "0,0,100,100"]
+    );
+    assert_eq!(
+        run(&["mc", "snapshot", "--window", "Notepad"]),
+        vec!["mc", "mc", "snapshot", "--window", "Notepad"]
+    );
+    assert_eq!(
+        run(&["mc", "snapshot", "--window=Notepad", "--diff"]),
+        vec!["mc", "mc", "snapshot", "--window=Notepad", "--diff"]
+    );
+
+    // Must NOT rewrite standard top-level flags/commands or non-mc binaries:
+    for unchanged in [
+        &["mc", "--version"][..],
+        &["mc", "--help"][..],
+        &["mc", "list-windows"][..],
+        &["mc", "snapshot", "--app", "Notepad"][..],
+        &["mc", "mc", "windows"][..],
+        &["mc", "cu", "windows"][..],
+        &["mouse-control", "windows"][..],
+        &["agent-desktop", "windows"][..],
+    ] {
+        let expected: Vec<String> = unchanged.iter().map(|s| (*s).to_owned()).collect();
+        assert_eq!(run(unchanged), expected, "unexpected rewrite for {unchanged:?}");
+    }
+}

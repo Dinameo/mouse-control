@@ -80,16 +80,17 @@ fn run() -> ExitCode {
         agent_desktop_windows::WindowsPrivateFile,
     ));
 
-    let matches = match root_command().try_get_matches() {
+    let raw_args = rewrite_mc_shorthand_args(std::env::args_os().collect());
+    let matches = match root_command().try_get_matches_from(&raw_args) {
         Ok(matches) => matches,
-        Err(e) => return report_parse_failure(e),
+        Err(e) => return report_parse_failure(e, &raw_args),
     };
     if let Some(("mcp", mcp_matches)) = matches.subcommand() {
         return mcp::serve(mcp_matches);
     }
     let mut cli = match Cli::from_arg_matches(&matches) {
         Ok(c) => c,
-        Err(e) => return report_parse_failure(e),
+        Err(e) => return report_parse_failure(e, &raw_args),
     };
 
     init_tracing(cli.visual_debug.verbose);
@@ -120,12 +121,41 @@ fn run() -> ExitCode {
     )
 }
 
+/// Rewrites `mc <windows|act|hub|ocr>` and `mc snapshot <--window|--diff>` into
+/// `mc mc ...` when invoked via the `mc` shorthand binary, leaving `mc --version`,
+/// `mc --help`, `mc list-windows`, and `mc snapshot --app ...` untouched.
+pub(crate) fn rewrite_mc_shorthand_args(
+    mut args: Vec<std::ffi::OsString>,
+) -> Vec<std::ffi::OsString> {
+    let is_mc = args
+        .first()
+        .and_then(|arg0| std::path::Path::new(arg0).file_stem())
+        .and_then(|stem| stem.to_str())
+        .is_some_and(|stem| stem.eq_ignore_ascii_case("mc"));
+    if !is_mc {
+        return args;
+    }
+    let should_insert_mc = match args.get(1).and_then(|arg1| arg1.to_str()) {
+        Some("windows" | "act" | "hub" | "ocr") => true,
+        Some("snapshot") => args
+            .iter()
+            .skip(2)
+            .filter_map(|arg| arg.to_str())
+            .any(|arg| arg == "--window" || arg.starts_with("--window=") || arg == "--diff"),
+        _ => false,
+    };
+    if should_insert_mc {
+        args.insert(1, std::ffi::OsString::from("mc"));
+    }
+    args
+}
+
 /// The parsed command tree: every `Commands` variant plus `mcp`, which serves them.
 fn root_command() -> clap::Command {
     Cli::command().subcommand(mcp::command())
 }
 
-fn report_parse_failure(e: clap::Error) -> ExitCode {
+fn report_parse_failure(e: clap::Error, raw_args: &[std::ffi::OsString]) -> ExitCode {
     if matches!(
         e.kind(),
         clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
@@ -137,7 +167,12 @@ fn report_parse_failure(e: clap::Error) -> ExitCode {
     }
     let rendered = e.to_string();
     let summary = diagnostic::clap_error_summary(&rendered);
-    let command_name = diagnostic::clap_command_name(std::env::args().skip(1));
+    let command_name = diagnostic::clap_command_name(
+        raw_args
+            .iter()
+            .skip(1)
+            .map(|arg| arg.to_string_lossy().into_owned()),
+    );
     let message = diagnostic::bounded_text(&summary, 512);
     let error = match diagnostic::clap_error_suggestion(&rendered, &command_name) {
         Some(suggestion) => AppError::invalid_input_with_suggestion(
@@ -350,7 +385,7 @@ fn response(cmd_name: &str, result: Result<serde_json::Value, AppError>) -> Resp
 }
 
 fn report_output_failure(write_err: std::io::Error) -> ExitCode {
-    eprintln!("agent-desktop: failed to write response to stdout: {write_err}");
+    eprintln!("mouse-control: failed to write response to stdout: {write_err}");
     ExitCode::FAILURE
 }
 

@@ -1,5 +1,6 @@
 [package]
-name      = "agent-desktop"
+name        = "agent-desktop"
+default-run = "mouse-control"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -35,8 +36,18 @@ windows-sys = { version = "0.61", features = [
 ] }
 
 [[bin]]
+name = "mouse-control"
+path = "main.rs"
+
+[[bin]]
+name = "mc"
+path = "main.rs"
+test = false
+
+[[bin]]
 name = "agent-desktop"
 path = "main.rs"
+test = false
 
 [[test]]
 name = "snapshot_test"

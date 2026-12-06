@@ -10,6 +10,46 @@ fn binary() -> Command {
     Command::new(env!("CARGO_BIN_EXE_agent-desktop"))
 }
 
+fn mouse_control_binary() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_mouse-control"))
+}
+
+fn mc_binary() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_mc"))
+}
+
+#[test]
+fn mouse_control_and_mc_binaries_expose_version_and_mc_shorthand() {
+    let expected_version = format!("mouse-control {}", env!("CARGO_PKG_VERSION"));
+    for mut cmd in [mouse_control_binary(), mc_binary()] {
+        let out = cmd.arg("--version").output().expect("binary starts");
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), expected_version);
+    }
+
+    // `mc act` (missing required --window) exercises argv rewriting into `mc mc act`
+    // and reports structured parse failure under command "cu" without needing a GUI desktop.
+    let mc_act = mc_binary().arg("act").output().expect("mc binary starts");
+    let envelope: serde_json::Value =
+        serde_json::from_slice(&mc_act.stdout).expect("stdout is one JSON envelope");
+    assert_eq!(mc_act.status.code(), Some(2));
+    assert_eq!(envelope["ok"], false);
+    assert_eq!(envelope["command"], "cu");
+    assert_eq!(envelope["error"]["code"], "INVALID_ARGS");
+
+    // `mouse-control mc act` behaves identically via the visible_alias = "mc".
+    let full_act = mouse_control_binary()
+        .args(["mc", "act"])
+        .output()
+        .expect("mouse-control binary starts");
+    let full_env: serde_json::Value =
+        serde_json::from_slice(&full_act.stdout).expect("stdout is one JSON envelope");
+    assert_eq!(full_act.status.code(), Some(2));
+    assert_eq!(full_env["ok"], false);
+    assert_eq!(full_env["command"], "cu");
+    assert_eq!(full_env["error"]["code"], "INVALID_ARGS");
+}
+
 #[test]
 fn clap_help_returns_success_without_structured_error_noise() {
     let output = binary().arg("--help").output().expect("binary starts");

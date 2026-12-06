@@ -1,35 +1,43 @@
-# Hướng dẫn sử dụng MCP Server & CLI (`agent-desktop`)
+# Hướng dẫn sử dụng MCP Server & CLI (`mouse-control` / `mc`)
 
-Tài liệu này hướng dẫn cách build binary `agent-desktop.exe`, đấu nối MCP Server (`agent-desktop mcp`) vào các AI client (Orca, Antigravity, Claude Desktop, Cursor), và chạy luồng quan sát – điều khiển – nhiều con trỏ song song trên Windows.
+Tài liệu này hướng dẫn cách build bộ binary `mouse-control.exe` và `mc.exe`, đấu nối MCP Server (`mouse-control mcp`) vào các AI client (Orca, Antigravity, Claude Desktop, Cursor), sử dụng lệnh tắt `mc` trên terminal, và chạy luồng quan sát – điều khiển – nhiều con trỏ song song trên Windows.
 
 ---
 
-## 1. Build Release Binary
+## 1. Build Release Binary & Cài đặt CLI
 
 Yêu cầu: Windows 10/11 (x64) và Rust toolchain (`cargo`).
 
 ```powershell
-# Tại thư mục gốc repository computer-use
-cargo build --release -p agent-desktop
+# Tại thư mục gốc repository mouse-control
+cargo build --release --bin mouse-control --bin mc
 ```
 
 Binary sau khi build nằm tại:
 
 ```text
-target\release\agent-desktop.exe
+target\release\mouse-control.exe
+target\release\mc.exe
 ```
 
-Kiểm tra nhanh binary:
+Cài vào `PATH` cục bộ (`~/.cargo/bin`) và kiểm tra nhanh:
 
 ```powershell
-.\target\release\agent-desktop.exe version
+Copy-Item -Force 'target\release\mouse-control.exe' "$env:USERPROFILE\.cargo\bin\mouse-control.exe"
+Copy-Item -Force 'target\release\mc.exe' "$env:USERPROFILE\.cargo\bin\mc.exe"
+
+mouse-control --version
+mc --version
+mc windows --timeout-ms 2000
 ```
+
+*(Lưu ý: Cargo package name giữ nguyên `-p agent-desktop` và target `agent-desktop.exe` vẫn được giữ lại để tương thích ngược với các cấu hình cũ.)*
 
 ---
 
 ## 2. Các MCP Tools Giai đoạn 1 (`cu_*`)
 
-Khi chạy `agent-desktop.exe mcp`, server phục vụ giao thức **MCP over stdio (JSON-RPC 2.0)** và cung cấp toàn bộ lệnh `desktop_*` kèm 4 tool hiệu năng cao chạy trực tiếp in-process trên Windows UIA:
+Khi chạy `mouse-control.exe mcp`, server phục vụ giao thức **MCP over stdio (JSON-RPC 2.0)** và cung cấp toàn bộ lệnh `desktop_*` kèm 4 tool hiệu năng cao chạy trực tiếp in-process trên Windows UIA:
 
 | Tool | Mô tả | Tham số chính |
 |---|---|---|
@@ -44,12 +52,12 @@ Khi chạy `agent-desktop.exe mcp`, server phục vụ giao thức **MCP over st
 
 ## 3. Cấu hình MCP Server cho các AI Client
 
-Thay `C:\\path\\to\\computer-use\\target\\release\\agent-desktop.exe` bằng đường dẫn thực tế tới file binary vừa build.
+Thay `C:\\path\\to\\mouse-control\\target\\release\\mouse-control.exe` (hoặc `C:\\Users\\<user>\\.cargo\\bin\\mouse-control.exe`) bằng đường dẫn thực tế tới file binary vừa build.
 
 ### 3.1. Orca (`orca bot tools add`)
 
 ```powershell
-orca bot tools add "C:\path\to\computer-use\target\release\agent-desktop.exe mcp"
+orca bot tools add 'C:\path\to\mouse-control\target\release\mouse-control.exe mcp'
 ```
 
 Kiểm tra danh sách MCP tools đã gắn:
@@ -63,8 +71,8 @@ orca bot tools
 ```json
 {
   "mcpServers": {
-    "computer-use": {
-      "command": "C:\\path\\to\\computer-use\\target\\release\\agent-desktop.exe",
+    "mouse-control": {
+      "command": "C:\\path\\to\\mouse-control\\target\\release\\mouse-control.exe",
       "args": ["mcp"]
     }
   }
@@ -76,8 +84,8 @@ orca bot tools
 ```json
 {
   "mcpServers": {
-    "computer-use": {
-      "command": "C:\\path\\to\\computer-use\\target\\release\\agent-desktop.exe",
+    "mouse-control": {
+      "command": "C:\\path\\to\\mouse-control\\target\\release\\mouse-control.exe",
       "args": ["mcp"]
     }
   }
@@ -89,8 +97,8 @@ orca bot tools
 ```json
 {
   "mcpServers": {
-    "computer-use": {
-      "command": "C:\\path\\to\\computer-use\\target\\release\\agent-desktop.exe",
+    "mouse-control": {
+      "command": "C:\\path\\to\\mouse-control\\target\\release\\mouse-control.exe",
       "args": ["mcp"]
     }
   }
@@ -184,7 +192,18 @@ Mỗi lời gọi `cu_hybrid_act` trả về:
 - `validate_ms`, `act_ms`, `verify_ms`, `total_ms`
 - `cursor_updated`: `true` (đã đồng bộ vị trí + trạng thái con trỏ màu lên overlay)
 
-Các lệnh CLI `agent-desktop cu act` cũng trả về các trường timing trên cùng `payload_bytes`. `payload_bytes` là số byte của JSON object trong trường `data`, đã tính cả trường `payload_bytes` nhưng không tính envelope ngoài cùng (`ok`/`data`); nhờ đó có thể so sánh dung lượng kết quả với thời gian xử lý nội bộ.
+Các lệnh CLI `mc act` (`mouse-control mc act`, tương thích ngược `mouse-control cu act`) cũng trả về các trường timing trên cùng `payload_bytes`. `payload_bytes` là số byte của JSON object trong trường `data`, đã tính cả trường `payload_bytes` nhưng không tính envelope ngoài cùng (`ok`/`data`); nhờ đó có thể so sánh dung lượng kết quả với thời gian xử lý nội bộ.
+
+Ví dụ gọi nhanh trên terminal bằng `mc`:
+
+```powershell
+mc windows --title Notepad
+mc snapshot --window Notepad --max-depth 12
+mc act --window Notepad --ref '@<snapshot_id>:e3' --action set-value --value 'Noi dung tu CLI mc'
+mc snapshot --window Notepad --diff
+mc hub --pipe '\\.\pipe\cu-demo' --duration-ms 600000
+mc ocr --bounds 0,0,400,200
+```
 
 ### Bước 5: Chụp Incremental Delta & Tắt Hub khi xong việc
 
