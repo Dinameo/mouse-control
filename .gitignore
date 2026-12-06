@@ -70,6 +70,8 @@ cache/
 screenshots/
 recordings/
 *.mp4
+!docs/videos/
+!docs/videos/*.mp4
 *.mov
 *.avi
 *.zip
