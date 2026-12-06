@@ -1,6 +1,6 @@
 # mouse-control
 
-[![Windows CI](https://img.shields.io/github/actions/workflow/status/Dinameo/computer-use/ci-windows.yml?branch=main&style=flat-square&label=windows%20ci)](https://github.com/Dinameo/computer-use/actions/workflows/ci-windows.yml) [![License](https://img.shields.io/github/license/Dinameo/computer-use?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/rust-1.89%2B%20%C2%B7%20edition%202024-DEA584?style=flat-square)](Cargo.toml) [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20UIA%20COM-0078D6?style=flat-square)](#cài-đặt-và-chạy-thử) [![Verification](https://img.shields.io/badge/verification-2%2C410%2B%20tests%20%C2%B7%2016%2F16%20assertions-2EA44F?style=flat-square)](#kiểm-thử-và-tái-lập)
+[![Windows CI](https://img.shields.io/github/actions/workflow/status/Dinameo/mouse-control/ci-windows.yml?branch=main&style=flat-square&label=windows%20ci)](https://github.com/Dinameo/mouse-control/actions/workflows/ci-windows.yml) [![License](https://img.shields.io/github/license/Dinameo/mouse-control?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/rust-1.89%2B%20%C2%B7%20edition%202024-DEA584?style=flat-square)](Cargo.toml) [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20UIA%20COM-0078D6?style=flat-square)](#cài-đặt-và-chạy-thử) [![Verification](https://img.shields.io/badge/verification-2%2C410%2B%20tests%20%C2%B7%2016%2F16%20assertions-2EA44F?style=flat-square)](#kiểm-thử-và-tái-lập)
 
 Nền tảng điều khiển máy tính cục bộ trên Windows, độ trễ cỡ mili-giây, gồm thư viện Rust, MCP Server (`mouse-control mcp`) và CLI (`mouse-control` / lệnh tắt `mc`). Agent đọc giao diện qua cây trợ năng **UI Automation (UIA)**, thao tác trực tiếp bằng **Layer-1 Native Pattern**, và nhiều agent chạy song song trên các cửa sổ khác nhau mà không chiếm chuột vật lý.
 
@@ -103,7 +103,7 @@ Khai báo binary trong cấu hình MCP của client (Claude Desktop, Cursor và 
 {
   "mcpServers": {
     "mouse-control": {
-      "command": "<path-to-repo>/target/release/mouse-control.exe",
+      "command": "<path-to-mouse-control>/target/release/mouse-control.exe",
       "args": ["mcp"]
     }
   }
@@ -194,7 +194,7 @@ CI ([`ci-windows.yml`](.github/workflows/ci-windows.yml)) chạy `cargo check` v
 ```powershell
 $env:CARGO_BUILD_JOBS = '4'
 cargo test -p agent-desktop-core
-cargo test -p agent-desktop --tests      # 251 unit test của bin + 52 test tích hợp
+cargo test -p agent-desktop --tests      # 253 unit test của bin + 53 test tích hợp
 
 python scripts/record_parallel_test_video.py     # chạy lại kịch bản 4 agent, ghi MP4 và GIF
 python scripts/readme_figures/make_all.py        # dựng lại 4 biểu đồ từ dữ liệu JSON trong docs/
@@ -205,7 +205,7 @@ Script quay video cần bản build `--release`, Python 3 với Pillow và `ffmp
 ## Cấu trúc thư mục
 
 ```text
-computer-use/
+mouse-control/
 ├── .github/workflows/ci-windows.yml       # CI: cargo check + cargo test (core, windows)
 ├── crates/
 │   ├── core/src/

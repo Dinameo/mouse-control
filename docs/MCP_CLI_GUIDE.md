@@ -9,7 +9,7 @@ Tài liệu này hướng dẫn cách build bộ binary `mouse-control.exe` và 
 Yêu cầu: Windows 10/11 (x64) và Rust toolchain (`cargo`).
 
 ```powershell
-# Tại thư mục gốc repository
+# Tại thư mục gốc repository mouse-control
 cargo build --release --bin mouse-control --bin mc
 ```
 
@@ -52,12 +52,12 @@ Khi chạy `mouse-control.exe mcp`, server phục vụ giao thức **MCP over st
 
 ## 3. Cấu hình MCP Server cho các AI Client
 
-Thay `C:\\path\\to\\repo\\target\\release\\mouse-control.exe` (hoặc `C:\\Users\\<user>\\.cargo\\bin\\mouse-control.exe`) bằng đường dẫn thực tế tới file binary vừa build.
+Thay `C:\\path\\to\\mouse-control\\target\\release\\mouse-control.exe` (hoặc `C:\\Users\\<user>\\.cargo\\bin\\mouse-control.exe`) bằng đường dẫn thực tế tới file binary vừa build.
 
 ### 3.1. Orca (`orca bot tools add`)
 
 ```powershell
-orca bot tools add 'C:\path\to\repo\target\release\mouse-control.exe mcp'
+orca bot tools add 'C:\path\to\mouse-control\target\release\mouse-control.exe mcp'
 ```
 
 Kiểm tra danh sách MCP tools đã gắn:
@@ -72,7 +72,7 @@ orca bot tools
 {
   "mcpServers": {
     "mouse-control": {
-      "command": "C:\\path\\to\\repo\\target\\release\\mouse-control.exe",
+      "command": "C:\\path\\to\\mouse-control\\target\\release\\mouse-control.exe",
       "args": ["mcp"]
     }
   }
@@ -85,7 +85,7 @@ orca bot tools
 {
   "mcpServers": {
     "mouse-control": {
-      "command": "C:\\path\\to\\repo\\target\\release\\mouse-control.exe",
+      "command": "C:\\path\\to\\mouse-control\\target\\release\\mouse-control.exe",
       "args": ["mcp"]
     }
   }
@@ -98,7 +98,7 @@ orca bot tools
 {
   "mcpServers": {
     "mouse-control": {
-      "command": "C:\\path\\to\\repo\\target\\release\\mouse-control.exe",
+      "command": "C:\\path\\to\\mouse-control\\target\\release\\mouse-control.exe",
       "args": ["mcp"]
     }
   }
