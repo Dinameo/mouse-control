@@ -1,8 +1,8 @@
-# computer-use
+# mouse-control
 
-[![Windows CI](https://img.shields.io/github/actions/workflow/status/Dinameo/computer-use/ci-windows.yml?branch=main&style=flat-square&label=windows%20ci)](https://github.com/Dinameo/computer-use/actions/workflows/ci-windows.yml) [![License](https://img.shields.io/github/license/Dinameo/computer-use?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/rust-1.89%2B%20%C2%B7%20edition%202024-DEA584?style=flat-square)](Cargo.toml) [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20UIA%20COM-0078D6?style=flat-square)](#cài-đặt-và-chạy-thử) [![Verification](https://img.shields.io/badge/verification-2%2C410%20tests%20%C2%B7%2016%2F16%20assertions-2EA44F?style=flat-square)](#kiểm-thử-và-tái-lập)
+[![Windows CI](https://img.shields.io/github/actions/workflow/status/Dinameo/computer-use/ci-windows.yml?branch=main&style=flat-square&label=windows%20ci)](https://github.com/Dinameo/computer-use/actions/workflows/ci-windows.yml) [![License](https://img.shields.io/github/license/Dinameo/computer-use?style=flat-square)](LICENSE) [![Rust](https://img.shields.io/badge/rust-1.89%2B%20%C2%B7%20edition%202024-DEA584?style=flat-square)](Cargo.toml) [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20UIA%20COM-0078D6?style=flat-square)](#cài-đặt-và-chạy-thử) [![Verification](https://img.shields.io/badge/verification-2%2C410%2B%20tests%20%C2%B7%2016%2F16%20assertions-2EA44F?style=flat-square)](#kiểm-thử-và-tái-lập)
 
-Nền tảng điều khiển máy tính cục bộ trên Windows, độ trễ cỡ mili-giây, gồm thư viện Rust, MCP Server và CLI. Agent đọc giao diện qua cây trợ năng **UI Automation (UIA)**, thao tác trực tiếp bằng **Layer-1 Native Pattern**, và nhiều agent chạy song song trên các cửa sổ khác nhau mà không chiếm chuột vật lý.
+Nền tảng điều khiển máy tính cục bộ trên Windows, độ trễ cỡ mili-giây, gồm thư viện Rust, MCP Server (`mouse-control mcp`) và CLI (`mouse-control` / lệnh tắt `mc`). Agent đọc giao diện qua cây trợ năng **UI Automation (UIA)**, thao tác trực tiếp bằng **Layer-1 Native Pattern**, và nhiều agent chạy song song trên các cửa sổ khác nhau mà không chiếm chuột vật lý.
 
 Dự án kế thừa và mở rộng [`vercel-labs/agent-desktop`](https://github.com/vercel-labs/agent-desktop) (`v1.4.0`, commit `43d839c`, Apache-2.0); bản quyền và thông báo gốc giữ nguyên trong [`LICENSE`](LICENSE) và [`NOTICE`](NOTICE).
 
@@ -16,7 +16,7 @@ Video ghi một lần chạy thật: 4 agent (`MultiCursorHub` headless) điều
 
 | Hồi | Nội dung | Số đo của lần chạy |
 | :--- | :--- | :--- |
-| 1. Quan sát | `cu_list_windows` và `agent-desktop cu windows` tìm 4 cửa sổ; 4 lệnh `cu_structured_snapshot` song song | MCP `1.29 ms`, CLI `22.80 ms`; 4 snapshot song song wall `1,177.21 ms` |
+| 1. Quan sát | `cu_list_windows` và `mc windows` (`mouse-control mc windows`) tìm 4 cửa sổ; 4 lệnh `cu_structured_snapshot` song song | MCP `1.29 ms`, CLI `22.80 ms`; 4 snapshot song song wall `1,177.21 ms` |
 | 2. Thao tác | `SetValue`, `Toggle`, `Invoke` song song trên 4 cửa sổ, rồi incremental diff | wall `19.24 ms` / `28.93 ms` / `53.46 ms`, `4/4 delivered_verified`; diff MCP `-94.43%`; CLI khi không đổi `203 B` (`-99.22%`) |
 | 3. Cô lập lỗi | `SCALE-NO-HOL`: giữ khóa cửa sổ `W1`, gửi thao tác tới `W2..W4`; sau đó dịch `W1` để thử tham chiếu cũ | `W2 = 5.97 ms`, `W3 = 3.77 ms`, `W4 = 6.24 ms` (`< 50 ms`); `W1` trả `TIMEOUT` sau `229.55 ms` (`not_delivered/safe`); dịch `82.37 px` bị chặn bằng `STALE_REF` (`bounds_shifted`), không ghi đè dữ liệu |
 | 4. Dọn dẹp | Dừng hub, đóng cửa sổ, kiểm tra con trỏ và tiến trình | hub dừng, `0` cửa sổ còn sống, `leaked_pids = 0`, `mouse_moved = false` |
@@ -37,9 +37,9 @@ Video ghi một lần chạy thật: 4 agent (`MultiCursorHub` headless) điều
 
 ## Accessibility-first và vision-first
 
-Agent kiểu vision-first chụp màn hình, gửi ảnh cho mô hình thị giác rồi bấm theo tọa độ. `computer-use` đọc cây UIA có cấu trúc và gọi pattern của chính control đó. Số liệu bên dưới lấy từ [`docs/phase1-benchmark-results.json`](docs/phase1-benchmark-results.json) và [`docs/phase3-parallel-benchmark-results.json`](docs/phase3-parallel-benchmark-results.json).
+Agent kiểu vision-first chụp màn hình, gửi ảnh cho mô hình thị giác rồi bấm theo tọa độ. `mouse-control` đọc cây UIA có cấu trúc và gọi pattern của chính control đó. Số liệu bên dưới lấy từ [`docs/phase1-benchmark-results.json`](docs/phase1-benchmark-results.json) và [`docs/phase3-parallel-benchmark-results.json`](docs/phase3-parallel-benchmark-results.json).
 
-| Tiêu chí | Vision-first (ảnh chụp + tọa độ) | Accessibility-first (`computer-use`) |
+| Tiêu chí | Vision-first (ảnh chụp + tọa độ) | Accessibility-first (`mouse-control`) |
 | :--- | :--- | :--- |
 | Độ trễ quan sát | Chụp và mã hóa PNG `1920x1080` cục bộ: p50 `260.91 ms`, chưa tính suy luận mô hình | UIA `CacheRequest`: p50 `16.82 ms` (`15.51x`); `cu_list_windows` p50 `8.32 ms` |
 | Payload ngữ cảnh | PNG `334,932 B`, base64 `446,576 B` | Notepad 1 tab: MCP full `23,457 B`, delta `1,703 B`; CLI `--diff` `203 B` |
@@ -50,9 +50,9 @@ Agent kiểu vision-first chụp màn hình, gửi ảnh cho mô hình thị gi�
 
 ## Kiến trúc hệ thống
 
-![Kiến trúc hệ thống computer-use](docs/assets/01-system-architecture.png)
+![Kiến trúc hệ thống mouse-control](docs/assets/01-system-architecture.png)
 
-Một binary `agent-desktop` phục vụ cả CLI (`agent-desktop cu ...`) và MCP Server qua stdio (`agent-desktop mcp`), cùng gọi vào lõi Rust trong cùng tiến trình:
+Một codebase biên dịch ra binary chính `mouse-control` (cùng lệnh tắt `mc` trên terminal và binary tương thích ngược `agent-desktop`), phục vụ cả CLI (`mc ...` / `mouse-control mc ...`) và MCP Server qua stdio (`mouse-control mcp`), cùng gọi vào lõi Rust trong cùng tiến trình:
 
 - **Quan sát.** `BulkUiaTreeSource` gom thuộc tính cây UIA qua `FindAllBuildCache`; `StructuredSnapshot` tách `regions` (vùng ngữ nghĩa, có `content_hash`) và `controls` (phần tử tương tác, có `ref_id`); `thin_tree` báo cây Chromium/Electron quá mỏng và cho phép bật CDP trên loopback.
 - **Thực thi 2 lớp.** `ActionRouter` chọn Layer 1 khi control có một trong 6 pattern của `SemanticPattern`: `Invoke`, `Value`, `Toggle`, `SelectionItem`, `ExpandCollapse`, `Scroll`. Không có pattern phù hợp thì chỉ đi Layer 2 (`SendInput`, hiệu chỉnh DPI) khi lời gọi bật `allow_physical_fallback`.
@@ -89,9 +89,10 @@ $$
 Yêu cầu: Windows 10/11 x64, Rust `1.89` trở lên (`x86_64-pc-windows-msvc`), Visual Studio Build Tools có MSVC C++ và Windows SDK.
 
 ```powershell
-cargo build --release -p agent-desktop
-.\target\release\agent-desktop.exe cu windows --title Notepad   # liệt kê cửa sổ, kiểm tra binary
-.\target\release\agent-desktop.exe mcp                          # chạy MCP Server qua stdio
+cargo build --release --bin mouse-control --bin mc
+.\target\release\mouse-control.exe --version                    # kiểm tra binary chính
+.\target\release\mc.exe windows --title Notepad                 # liệt kê cửa sổ qua lệnh tắt mc
+.\target\release\mouse-control.exe mcp                          # chạy MCP Server qua stdio
 ```
 
 ### Tích hợp MCP Server
@@ -101,8 +102,8 @@ Khai báo binary trong cấu hình MCP của client (Claude Desktop, Cursor và 
 ```json
 {
   "mcpServers": {
-    "computer-use": {
-      "command": "<path-to-computer-use>/target/release/agent-desktop.exe",
+    "mouse-control": {
+      "command": "<path-to-repo>/target/release/mouse-control.exe",
       "args": ["mcp"]
     }
   }
@@ -122,20 +123,23 @@ Tool `cu_region_ocr` (OCR một vùng màn hình) chỉ dùng khi được gọi
 
 ### Quy trình CLI
 
-Các lệnh dưới đây giả định `agent-desktop` nằm trong `PATH` (hoặc thay bằng `.\target\release\agent-desktop.exe`):
+Các lệnh dưới đây giả định `mouse-control` và `mc` nằm trong `PATH` (ví dụ `~/.cargo/bin`, hoặc thay bằng `.\target\release\mc.exe` / `.\target\release\mouse-control.exe`):
 
 ```powershell
-agent-desktop cu windows --title Notepad                       # tìm cửa sổ (hwnd, title, pid, bounds)
-agent-desktop cu snapshot --window Notepad --max-depth 12      # snapshot full, in ref dạng @<snapshot_id>:eN
-agent-desktop cu act --window Notepad --ref '@<snapshot_id>:e3' --action set-value --value 'xin chao'
-agent-desktop cu snapshot --window Notepad --diff              # chỉ trả phần thay đổi so với lần trước
+# Gọi nhanh qua lệnh tắt `mc` trên terminal:
+mc windows --title Notepad                                      # tìm cửa sổ (hwnd, title, pid, bounds)
+mc snapshot --window Notepad --max-depth 12                     # snapshot full, in ref dạng @<snapshot_id>:eN
+mc act --window Notepad --ref '@<snapshot_id>:e3' --action set-value --value 'xin chao'
+mc snapshot --window Notepad --diff                             # chỉ trả phần thay đổi so với lần trước
 
-# Tùy chọn: chạy hub ở terminal khác để hiển thị con trỏ của từng agent
-agent-desktop cu hub --pipe '\\.\pipe\cu-demo' --duration-ms 600000
-agent-desktop cu act --window Notepad --ref '@<snapshot_id>:e5' --action invoke --agent alpha --hub-pipe '\\.\pipe\cu-demo'
+# Hoặc gọi tường minh qua `mouse-control mc` (tương thích ngược với `mouse-control cu`):
+mouse-control mc windows --title Notepad
+mouse-control mc snapshot --window Notepad --diff
+mouse-control mc hub --pipe '\\.\pipe\cu-demo' --duration-ms 600000
+mouse-control mc act --window Notepad --ref '@<snapshot_id>:e5' --action invoke --agent alpha --hub-pipe '\\.\pipe\cu-demo'
 ```
 
-`--action` nhận `invoke`, `set-value`, `toggle`, `select`, `expand`, `collapse`, `scroll`. Phản hồi `cu act` có `validate_ms`, `act_ms`, `verify_ms`, `total_ms` và `payload_bytes`. Danh sách cờ đầy đủ: `agent-desktop cu <lệnh> --help`.
+`--action` nhận `invoke`, `set-value`, `toggle`, `select`, `expand`, `collapse`, `scroll`. Phản hồi `mc act` (`mouse-control mc act`) có `validate_ms`, `act_ms`, `verify_ms`, `total_ms` và `payload_bytes`. Danh sách cờ đầy đủ: `mouse-control mc <lệnh> --help` hoặc `mc <lệnh> --help`.
 
 ## Kết quả benchmark
 
@@ -179,11 +183,11 @@ Trên fixture Win32 nhỏ (Tier 1, `11` nút / `8` control), MCP snapshot full g
 | Phạm vi | Lệnh | Kết quả tại commit này |
 | :--- | :--- | :--- |
 | `agent-desktop-core` | `cargo test -p agent-desktop-core` | `2,107` unit test + `2` doc-test PASS |
-| `agent-desktop` (bin) | `cargo test -p agent-desktop --bins` | `251` PASS, gồm `doc_literal_drift` (lệnh `cu` và tool `cu_*` trong README phải khớp CLI) |
-| `agent-desktop` (tích hợp) | `cargo test -p agent-desktop --test '*'` | `52` test trong `10` suite PASS (`cli_process`, `phase2_cli_wiring`, `phase2_mcp_wiring`, `mcp_process`, ...) |
+| `agent-desktop` (bin) | `cargo test -p agent-desktop --bins` | `253` PASS, gồm `doc_literal_drift` (lệnh `mc`/`cu` và tool `cu_*` trong README phải khớp CLI) |
+| `agent-desktop` (tích hợp) | `cargo test -p agent-desktop --test '*'` | `53` test trong `10` suite PASS (`cli_process`, `phase2_cli_wiring`, `phase2_mcp_wiring`, `mcp_process`, ...) |
 | Kịch bản video 4 agent | `python scripts/record_parallel_test_video.py` | `16/16` assertion PASS |
 
-Tổng `2,410` test trên badge là `2,107` unit test của core, `251` unit test của bin và `52` test tích hợp; tính thêm `2` doc-test của core là `2,412`. Lệnh `cargo test -p agent-desktop --tests` chạy cả `251` unit test của bin lẫn `52` test tích hợp; `--test '*'` chỉ chạy `52` test tích hợp.
+Tổng `2,410+` test gồm `2,107` unit test của core (+ `2` doc-test), `253` unit test của bin và `53` test tích hợp. Lệnh `cargo test -p agent-desktop --tests` chạy cả unit test của bin lẫn `53` test tích hợp; `--test '*'` chỉ chạy `53` test tích hợp.
 
 CI ([`ci-windows.yml`](.github/workflows/ci-windows.yml)) chạy `cargo check` và `cargo test` cho `agent-desktop-core` và `agent-desktop-windows` trên `windows-latest` mỗi lần push hoặc mở pull request vào `main`.
 
@@ -215,7 +219,7 @@ computer-use/
 │   │   ├── examples/                      # phase3_parallel_benchmark (S1-S4), demo đa con trỏ
 │   │   └── tests/                         # test UIA trực tiếp trên cửa sổ Win32 thật
 │   └── linux/, macos/, ffi/               # adapter và C ABI kế thừa từ upstream
-├── src/                                   # binary agent-desktop: CLI (cli_args/, dispatch/) và MCP (mcp/)
+├── src/                                   # binary mouse-control / mc (và agent-desktop): CLI (cli_args/, dispatch/) và MCP (mcp/)
 ├── docs/
 │   ├── assets/                            # biểu đồ README, GIF demo, ảnh kiểm chứng
 │   ├── videos/                            # video kiểm thử 4 agent, parallel-test-video-telemetry.json

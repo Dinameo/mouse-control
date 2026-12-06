@@ -136,6 +136,10 @@ fn documented_cu_commands_match_the_cli() {
         .get_subcommands()
         .find(|sub| sub.get_name() == "cu")
         .expect("the `cu` subcommand exists");
+    assert!(
+        cu.get_visible_aliases().any(|alias| alias == "mc"),
+        "CLI `cu` subcommand must expose visible_alias `mc`"
+    );
     let cu_subs: BTreeSet<&str> = cu
         .get_subcommands()
         .map(clap::Command::get_name)
@@ -147,10 +151,11 @@ fn documented_cu_commands_match_the_cli() {
             cu_subs.contains(required),
             "CLI `cu` subcommand missing `{required}` (found {cu_subs:?})"
         );
-        let cli_doc = format!("agent-desktop cu {required}");
+        let full_doc = format!("mouse-control mc {required}");
+        let short_doc = format!("mc {required}");
         assert!(
-            README.contains(&cli_doc),
-            "README.md must document `{cli_doc}`"
+            README.contains(&full_doc) || README.contains(&short_doc),
+            "README.md must document `{full_doc}` or `{short_doc}`"
         );
     }
 

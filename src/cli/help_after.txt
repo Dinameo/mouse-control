@@ -1,10 +1,12 @@
 THE LOOP
-  agent-desktop snapshot --app Finder --skeleton -i --compact
-  agent-desktop snapshot --root @s8f3k2p9:e3 -i --compact
-  agent-desktop click @s8f3k2p9:e5
-  agent-desktop wait --element @s8f3k2p9:e9 --predicate actionable --timeout 5000
+  mouse-control snapshot --app Finder --skeleton -i --compact
+  mouse-control snapshot --root @s8f3k2p9:e3 -i --compact
+  mouse-control click @s8f3k2p9:e5
+  mouse-control wait --element @s8f3k2p9:e9 --predicate actionable --timeout 5000
   Observe, act on a ref, then observe again to verify. Use `wait` instead of
   sleeping, and `wait --event <kind>` for window, app, focus or surface changes.
+  Terminal shorthand (`mc` binary or `mouse-control mc`): `mc windows`,
+  `mc snapshot --window Notepad`, `mc act --window Notepad --ref '@s8f3k2p9:e3' --action invoke`.
 
 REF IDs
   snapshot emits qualified refs such as @s8f3k2p9:e1 in depth-first order; they

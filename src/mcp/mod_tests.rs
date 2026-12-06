@@ -20,6 +20,7 @@ fn legacy_initialize_echoes_a_supported_version_and_falls_back_to_the_newest() {
         )
         .unwrap_or_else(|_| panic!("initialize"));
     assert_eq!(echoed["protocolVersion"], "2025-06-18");
+    assert_eq!(echoed["serverInfo"]["name"], "mouse-control");
     let fallback = server
         .handle(
             &Value::Null,

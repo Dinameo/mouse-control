@@ -173,7 +173,8 @@ pub(crate) enum Commands {
     )]
     Sandbox(SandboxArgs),
     #[command(
-        about = "Phase 1 core/windows pipeline: list windows, structured snapshot/diff, hybrid act, multi-cursor hub"
+        visible_alias = "mc",
+        about = "Phase 1 core/windows pipeline: list windows, structured snapshot/diff, hybrid act, multi-cursor hub, ocr"
     )]
     Cu(CuArgs),
 }

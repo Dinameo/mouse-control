@@ -3,14 +3,29 @@ use clap::{CommandFactory, Parser, error::ErrorKind};
 
 #[test]
 fn standard_version_flag_reports_the_package_version() {
-    let error = Cli::try_parse_from(["agent-desktop", "--version"])
+    let error = Cli::try_parse_from(["mouse-control", "--version"])
         .expect_err("--version should use clap's display-version path");
 
     assert_eq!(error.kind(), ErrorKind::DisplayVersion);
     assert_eq!(
         error.to_string().trim(),
-        format!("agent-desktop {}", env!("CARGO_PKG_VERSION"))
+        format!("mouse-control {}", env!("CARGO_PKG_VERSION"))
     );
+}
+
+#[test]
+fn mc_visible_alias_and_legacy_cu_subcommand_both_parse() {
+    for subcmd in ["mc", "cu"] {
+        let cli = Cli::try_parse_from(["mouse-control", subcmd, "windows", "--title", "Notepad"])
+            .unwrap_or_else(|err| panic!("`mouse-control {subcmd} windows` must parse: {err}"));
+        let Some(Commands::Cu(args)) = cli.command else {
+            panic!("expected Cu command for `{subcmd}`");
+        };
+        let crate::cli_args::cu::CuAction::Windows(win_args) = args.action else {
+            panic!("expected Windows action for `{subcmd}`");
+        };
+        assert_eq!(win_args.title.as_deref(), Some("Notepad"));
+    }
 }
 
 #[test]

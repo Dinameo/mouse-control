@@ -24,13 +24,13 @@ const MAX_CONCURRENT_CALLS: usize = 8;
 const MAX_QUEUED_CALLS: usize = 64;
 const MAX_MESSAGE_BYTES: usize = 4 * 1024 * 1024;
 const INSTRUCTIONS: &str = "\
-agent-desktop reads native accessibility trees and operates desktop apps. Each tool runs the \
-agent-desktop CLI command of the same name and returns its JSON envelope: ok with data, or ok \
+mouse-control reads native accessibility trees and operates desktop apps. Each tool runs the \
+mouse-control CLI command of the same name and returns its JSON envelope: ok with data, or ok \
 false with error; a call rejected before the command runs returns plain text. desktop_sandbox_exec \
 is the exception: its text is the guest command's own stdout, empty included, and isError follows \
 the guest's exit status. Read \
 desktop_skills_get with name \"desktop\" first for the observe-act loop, and with name \
-\"platform\" for what differs on this OS. The skills use CLI syntax: `agent-desktop snapshot \
+\"platform\" for what differs on this OS. The skills use CLI syntax: `mouse-control snapshot \
 --app Finder` is desktop_snapshot with {\"app\": \"Finder\"}, and the input schema replaces \
 --help. Global flags (--session, --agent-id, --headed, --wait-for, --trace) are fixed \
 by how this server was started and cannot be passed per call; desktop_sandbox_exec gets none of \
@@ -371,7 +371,7 @@ fn supported_versions() -> Vec<&'static str> {
 }
 
 fn server_info() -> Value {
-    json!({ "name": "agent-desktop", "version": env!("CARGO_PKG_VERSION") })
+    json!({ "name": "mouse-control", "version": env!("CARGO_PKG_VERSION") })
 }
 
 fn forwarded_globals(matches: &ArgMatches) -> Vec<String> {
@@ -394,7 +394,7 @@ fn forwarded_globals(matches: &ArgMatches) -> Vec<String> {
 
 fn write_line(out: &Mutex<std::io::Stdout>, message: &Value) {
     let Ok(mut line) = serde_json::to_vec(message) else {
-        eprintln!("agent-desktop mcp: failed to serialize response");
+        eprintln!("mouse-control mcp: failed to serialize response");
         return;
     };
     line.push(b'\n');
@@ -404,7 +404,7 @@ fn write_line(out: &Mutex<std::io::Stdout>, message: &Value) {
         .and_then(|()| out.flush())
         .is_err()
     {
-        eprintln!("agent-desktop mcp: failed to write to stdout");
+        eprintln!("mouse-control mcp: failed to write to stdout");
     }
 }
 
